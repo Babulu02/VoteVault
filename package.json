@@ -1,0 +1,7 @@
+{
+  "name": "votevault-workspace",
+  "private": true,
+  "scripts": {
+    "dev:all": "node scripts/dev-all.mjs"
+  }
+}

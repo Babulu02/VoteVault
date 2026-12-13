@@ -1,0 +1,16 @@
+{
+  "name": "votevault-contracts",
+  "version": "0.1.0",
+  "description": "Solidity smart contracts for the software-only verifiable e-voting prototype (local Hardhat dev chain)",
+  "scripts": {
+    "node": "hardhat node",
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy": "hardhat run scripts/deploy.js --network localhost",
+    "gas-report": "hardhat run scripts/gas-report.js"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.17"
+  }
+}

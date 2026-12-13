@@ -1,0 +1,107 @@
+:root {
+  /* Typography */
+  --font-latin: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-telugu: "Noto Sans Telugu", "Inter", system-ui, sans-serif;
+  --font-devanagari: "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
+  --font-sans: var(--font-latin);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;   /* 12px */
+  --text-sm: 0.875rem;  /* 14px */
+  --text-base: 1rem;    /* 16px */
+  --text-lg: 1.125rem;  /* 18px */
+  --text-xl: 1.25rem;   /* 20px */
+  --text-2xl: 1.5rem;   /* 24px */
+  --text-3xl: 1.875rem; /* 30px */
+  --text-4xl: 2.25rem;  /* 36px */
+
+  --leading-base: 1.5;
+  --leading-indic: 1.7;
+
+  /* 4px Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Shape */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-pill: 9999px;
+
+  /* Light Theme Colors */
+  --bg: #F6F8FB;
+  --surface: #FFFFFF;
+  --surface-2: #EEF2F7;
+  --border: #D8DFE9;
+  --text: #0F172A;
+  --text-muted: #475569;
+  --text-on-primary: #FFFFFF;
+
+  --primary: #2F4BDB;
+  --primary-hover: #2640BD;
+  --primary-soft: #E6EAFD;
+
+  --accent: #0F766E;
+  --accent-soft: #DDF3F0;
+
+  --success: #15803D;
+  --success-soft: #DCFCE7;
+  --warning: #B45309;
+  --warning-soft: #FEF3C7;
+  --danger: #B91C1C;
+  --danger-soft: #FEE2E2;
+  --info: #1D4ED8;
+  --info-soft: #DBEAFE;
+
+  /* Subtle elevation in light mode */
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-modal: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+[data-theme="dark"] {
+  --bg: #0B1020;
+  --surface: #121A2E;
+  --surface-2: #1A2440;
+  --border: #2A3558;
+  --text: #E8ECF6;
+  --text-muted: #A3AEC7;
+  --text-on-primary: #0B1020;
+
+  --primary: #7C93FF;
+  --primary-hover: #98A9FF;
+  --primary-soft: #1E2750;
+
+  --accent: #2DD4BF;
+  --accent-soft: #11302D;
+
+  --success: #4ADE80;
+  --success-soft: #132E23;
+  --warning: #FBBF24;
+  --warning-soft: #332510;
+  --danger: #F87171;
+  --danger-soft: #3B181E;
+  --info: #60A5FA;
+  --info-soft: #17284A;
+
+  /* Dark mode: no shadow, crisp border + lighter surface */
+  --shadow-card: none;
+  --shadow-modal: none;
+}
+
+[lang="te"] {
+  --font-sans: var(--font-telugu);
+  line-height: var(--leading-indic);
+  letter-spacing: 0 !important;
+}
+
+[lang="hi"] {
+  --font-sans: var(--font-devanagari);
+  line-height: var(--leading-indic);
+  letter-spacing: 0 !important;
+}

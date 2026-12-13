@@ -1,0 +1,36 @@
+# Environment & Secrets
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.sqlite3
+
+# Node / Frontend / Hardhat
+node_modules/
+dist/
+build/
+.vite/
+contracts/cache/
+contracts/artifacts/
+contracts/typechain-types/
+
+# Data & Generated Evaluation Outputs
+data/
+chroma_db/
+evaluation/results/
+*.png
+*.jpg
+*.jpeg
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db

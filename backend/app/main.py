@@ -1,0 +1,81 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
+
+from app.config import settings
+from app.crypto.chain_relayer import get_deployment_config
+from app.crypto.tally_scheduler import start_scheduler, stop_scheduler
+from app.db import Base, engine, warmup_db_with_retry
+from app.routes.auth_roles import router as auth_roles_router
+from app.routes.chatbot import router as chatbot_router
+from app.routes.election import router as election_router
+from app.routes.face_auth import router as face_auth_router
+from app.routes.otp_auth import router as otp_auth_router
+from app.routes.session import router as session_router
+from app.routes.vote_auth import router as vote_auth_router
+from app.routes.voter_reg import router as voter_reg_router
+
+
+def _ensure_voter_pin_columns() -> None:
+    insp = inspect(engine)
+    if "voters" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("voters")}
+    with engine.begin() as conn:
+        if "pin_hash" not in cols:
+            conn.execute(text("ALTER TABLE voters ADD COLUMN pin_hash TEXT"))
+        if "pin_failed_attempts" not in cols:
+            conn.execute(text("ALTER TABLE voters ADD COLUMN pin_failed_attempts INTEGER NOT NULL DEFAULT 0"))
+        if "pin_locked" not in cols:
+            conn.execute(text("ALTER TABLE voters ADD COLUMN pin_locked BOOLEAN NOT NULL DEFAULT FALSE"))
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    warmup_db_with_retry()
+    Base.metadata.create_all(bind=engine)
+    _ensure_voter_pin_columns()
+    start_scheduler()
+    try:
+        yield
+    finally:
+        stop_scheduler()
+
+
+app = FastAPI(
+    title="VoteVault API",
+    version="0.12.0",
+    description="VoteVault backend API for multi-pose face auth, dual-channel OTP, Paillier HE, and grounded FAQ RAG.",
+    lifespan=lifespan,
+)
+
+origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(face_auth_router)
+app.include_router(otp_auth_router)
+app.include_router(election_router)
+app.include_router(chatbot_router)
+app.include_router(session_router)
+app.include_router(vote_auth_router)
+app.include_router(auth_roles_router)
+app.include_router(voter_reg_router)
+
+
+@app.get("/health")
+def health_check() -> dict[str, str]:
+    """Liveness probe for the e-voting backend."""
+    return {"status": "ok", "service": "evoting-backend"}
+
+
+@app.get("/api/config")
+def get_public_chain_config() -> dict:
+    """Returns deployment/chain config so voters never enter or manage contract addresses."""
+    return get_deployment_config()

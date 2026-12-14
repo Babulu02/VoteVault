@@ -17,7 +17,7 @@ from app.auth.aadhaar_service import (
 from app.auth.audit_service import append_audit_log
 from app.auth.otp_service import generate_otp_code, hash_otp, verify_otp_hash
 from app.auth.pin_service import hash_pin
-from app.auth.providers import build_default_providers
+from app.auth.providers import FRIENDLY_OTP_DELIVERY_ERROR, ProviderDeliveryError, build_default_providers
 from app.auth.session import create_jwt, decode_jwt
 from app.biometrics.service import FaceAuthService
 from app.config import settings
@@ -114,17 +114,30 @@ def _issue_channel_otp(db: Session, subject_key: str, channel: str, target: str,
         )
     )
     email_prov, sms_prov = build_default_providers()
-    if channel == "email":
-        email_prov.send_email(
-            target,
-            f"VoteVault {purpose} Verification Code",
-            f"Your VoteVault 6-digit verification code is: {code}. It expires in 5 minutes.",
+    try:
+        if channel == "email":
+            email_prov.send_email(
+                target,
+                f"VoteVault {purpose} Verification Code",
+                f"Your VoteVault 6-digit verification code is: {code}. It expires in 5 minutes.",
+            )
+        else:
+            sms_prov.send_sms(
+                target,
+                f"VoteVault {purpose} code: {code}. Expires in 5 minutes.",
+            )
+    except ProviderDeliveryError as exc:
+        db.rollback()
+        append_audit_log(
+            db,
+            subject_key,
+            "OTP_DELIVERY_FAILED",
+            "FAILURE",
+            f"Provider delivery failed: {exc.provider}:{exc.reason_code}",
+            actor_role="guest",
         )
-    else:
-        sms_prov.send_sms(
-            target,
-            f"VoteVault {purpose} code: {code}. Expires in 5 minutes.",
-        )
+        db.commit()
+        raise HTTPException(status_code=503, detail=FRIENDLY_OTP_DELIVERY_ERROR) from None
 
 
 def _consume_channel_otp(db: Session, subject_key: str, channel: str, code: str) -> bool:
@@ -412,14 +425,27 @@ def forgot_voter_id_verify(req: ForgotIdVerifyInput, request: Request, db: Sessi
     )
     if voter is not None and _consume_channel_otp(db, f"forgot:{req.contact_channel}:{contact_val}", req.contact_channel, req.otp_code):
         email_prov, sms_prov = build_default_providers()
-        if req.contact_channel == "email":
-            email_prov.send_email(
-                contact_val,
-                "Your VoteVault Voter ID Recovery",
-                f"Your VoteVault Voter ID is: {voter.voter_id}.",
+        try:
+            if req.contact_channel == "email":
+                email_prov.send_email(
+                    contact_val,
+                    "Your VoteVault Voter ID Recovery",
+                    f"Your VoteVault Voter ID is: {voter.voter_id}.",
+                )
+            else:
+                sms_prov.send_sms(contact_val, f"Your VoteVault Voter ID is: {voter.voter_id}.")
+        except ProviderDeliveryError as exc:
+            db.rollback()
+            append_audit_log(
+                db,
+                None,
+                "OTP_DELIVERY_FAILED",
+                "FAILURE",
+                f"Provider delivery failed: {exc.provider}:{exc.reason_code}",
+                actor_role="guest",
             )
-        else:
-            sms_prov.send_sms(contact_val, f"Your VoteVault Voter ID is: {voter.voter_id}.")
+            db.commit()
+            raise HTTPException(status_code=503, detail=FRIENDLY_OTP_DELIVERY_ERROR) from None
         append_audit_log(db, voter.voter_id, "FORGOT_ID_VERIFY", "SUCCESS", f"Dispatched Voter ID to {req.contact_channel}", actor_role="voter")
     else:
         append_audit_log(db, None, "FORGOT_ID_VERIFY", "FAILURE", f"Recovery verification attempt on {req.contact_channel}", actor_role="guest")

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.auth.session import create_jwt
 from app.biometrics.pose_estimator import PoseEstimation
 from app.biometrics.quality import check_image_quality
 from app.biometrics.service import FaceAuthService
@@ -134,6 +135,7 @@ def test_enroll_stores_encrypted_embeddings_and_no_raw_images(test_env):
     client, TestingSession, _pose, _emb, tmp_path = test_env
     sharp = _make_b64_image()
 
+    reg_tok = create_jwt("vreg:email:v1@example.com", "voter_reg_verified")
     res = client.post(
         "/api/face/enroll",
         json={
@@ -142,6 +144,8 @@ def test_enroll_stores_encrypted_embeddings_and_no_raw_images(test_env):
             "phone": "+15550001",
             "pin": "4829",
             "pin_confirm": "4829",
+            "consent_accepted": True,
+            "registration_token": reg_tok,
             "frames": {"center": sharp, "left": sharp, "right": sharp},
         },
     )
@@ -163,9 +167,10 @@ def test_verify_challenge_success_and_replay_rejection(test_env):
     client, TestingSession, pose_stub, _emb, _tmp = test_env
     sharp = _make_b64_image()
 
+    reg_tok = create_jwt("vreg:email:v2@example.com", "voter_reg_verified")
     client.post(
         "/api/face/enroll",
-        json={"voter_id": "voter-002", "pin": "4829", "pin_confirm": "4829", "frames": {"center": sharp, "left": sharp, "right": sharp}},
+        json={"voter_id": "voter-002", "pin": "4829", "pin_confirm": "4829", "consent_accepted": True, "registration_token": reg_tok, "frames": {"center": sharp, "left": sharp, "right": sharp}},
     )
 
     ch_res = client.post("/api/face/challenge", json={"voter_id": "voter-002"})
@@ -197,9 +202,10 @@ def test_expired_challenge_rejected(test_env):
     client, TestingSession, pose_stub, _emb, _tmp = test_env
     sharp = _make_b64_image()
 
+    reg_tok = create_jwt("vreg:email:v3@example.com", "voter_reg_verified")
     client.post(
         "/api/face/enroll",
-        json={"voter_id": "voter-003", "pin": "4829", "pin_confirm": "4829", "frames": {"center": sharp, "left": sharp, "right": sharp}},
+        json={"voter_id": "voter-003", "pin": "4829", "pin_confirm": "4829", "consent_accepted": True, "registration_token": reg_tok, "frames": {"center": sharp, "left": sharp, "right": sharp}},
     )
     ch = client.post("/api/face/challenge", json={"voter_id": "voter-003"}).json()
 
@@ -225,9 +231,10 @@ def test_lockout_after_more_than_3_failed_attempts_triggers_otp_fallback_and_aud
     client, TestingSession, pose_stub, _emb, _tmp = test_env
     sharp = _make_b64_image()
 
+    reg_tok = create_jwt("vreg:email:v4@example.com", "voter_reg_verified")
     client.post(
         "/api/face/enroll",
-        json={"voter_id": "voter-004", "pin": "4829", "pin_confirm": "4829", "frames": {"center": sharp, "left": sharp, "right": sharp}},
+        json={"voter_id": "voter-004", "pin": "4829", "pin_confirm": "4829", "consent_accepted": True, "registration_token": reg_tok, "frames": {"center": sharp, "left": sharp, "right": sharp}},
     )
 
     # Fail 3 times -> 3rd failure locks face auth and triggers OTP fallback

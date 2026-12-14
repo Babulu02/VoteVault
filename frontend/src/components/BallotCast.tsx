@@ -11,7 +11,8 @@ import {
   preflightContractCheck,
 } from "../services/web3";
 import { encryptBallotInBrowser } from "../utils/paillier";
-import { Alert, Badge, Button, Card, CopyField, EmptyState, Input, Modal, Stepper } from "./ui";
+import FaceChallenge from "./FaceChallenge";
+import { Alert, Badge, Button, Card, CopyField, EmptyState, Input, Modal, OtpInput, Stepper } from "./ui";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
@@ -72,17 +73,25 @@ export default function BallotCast({
   const [lastTarget, setLastTarget] = useState<{ election: ElectionItem; pos: PositionItem } | null>(null);
   const [votePin, setVotePin] = useState("");
   const [pinError, setPinError] = useState("");
-  const [voteStage, setVoteStage] = useState<"idle" | "encrypting" | "verify_pin" | "approve_metamask" | "confirming" | "receipt">("idle");
+  const [faceToken, setFaceToken] = useState("");
+  const [stepUpPhase, setStepUpPhase] = useState<"face" | "fallback_otp" | "pin">("face");
+  const [fallbackEmailCode, setFallbackEmailCode] = useState("");
+  const [fallbackSmsCode, setFallbackSmsCode] = useState("");
+  const [fallbackOtpSent, setFallbackOtpSent] = useState(false);
+  const [fallbackBusy, setFallbackBusy] = useState(false);
+  const [fallbackError, setFallbackError] = useState("");
+  const [voteStage, setVoteStage] = useState<"idle" | "confirm_choice" | "face_check" | "verify_pin" | "approve_metamask" | "confirming" | "receipt">("idle");
   const [wrongNetwork, setWrongNetwork] = useState(false);
   const [needsConnectWallet, setNeedsConnectWallet] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
+  const [nonceSyncTarget, setNonceSyncTarget] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [receiptCode, setReceiptCode] = useState("");
   const [txHash, setTxHash] = useState("");
   const [statusMsg, setStatusMsg] = useState<{ variant: "info" | "success" | "error"; text: string } | null>(null);
-  const [verifyElectionId, setVerifyElectionId] = useState("1");
+  const [verifyElectionId, setVerifyElectionId] = useState("");
   const [verifyCode, setVerifyCode] = useState("");
   const [verifyResult, setVerifyResult] = useState<{ variant: "success" | "error"; text: string } | null>(null);
 
@@ -129,7 +138,7 @@ export default function BallotCast({
     setCanRetry(false);
     setStatusMsg(null);
     setSubmitting(true);
-    setVoteStage("encrypting");
+    setVoteStage("verify_pin");
 
     try {
       let walletAddr = connectedWallet;
@@ -145,6 +154,11 @@ export default function BallotCast({
         if (!walletAddr) {
           setPinError(t("voterArea.connectWalletPrompt"));
           setNeedsConnectWallet(true);
+          setVoteStage("idle");
+          return;
+        }
+        if (cfg.authoritySigner && walletAddr.toLowerCase() === cfg.authoritySigner.toLowerCase()) {
+          setPinError(t("contractErrors.NotAuthorized"));
           setVoteStage("idle");
           return;
         }
@@ -178,12 +192,19 @@ export default function BallotCast({
           wallet_address: walletAddr || undefined,
           ciphertext_hash: ciphertextHash,
           pin: activePinEnabled ? votePin : undefined,
+          face_token: faceToken || undefined,
         }),
       });
       const authData = await authRes.json();
       if (!authRes.ok) {
         setPinError(authData.detail || t("pin.authFailed"));
-        setVoteStage("idle");
+        if (authRes.status === 403 && /face/i.test(String(authData.detail || ""))) {
+          setFaceToken("");
+          setStepUpPhase("face");
+          setVoteStage("face_check");
+        } else {
+          setVoteStage("verify_pin");
+        }
         return;
       }
 
@@ -334,6 +355,12 @@ export default function BallotCast({
       await loadElections();
     } catch (err) {
       const msg = decodeContractError(err, t);
+      const e = err as { message?: string; shortMessage?: string; info?: { error?: { message?: string } }; error?: { message?: string } };
+      const rawErr = [e?.info?.error?.message, e?.error?.message, e?.shortMessage, e?.message].filter(Boolean).join(" ");
+      const m = rawErr.match(/Expected nonce to be \d+ but got (\d+)/i);
+      if (m) {
+        setNonceSyncTarget(Number(m[1]));
+      }
       if (/Wrong network|Chain/i.test(msg)) {
         setWrongNetwork(true);
       }
@@ -462,7 +489,13 @@ export default function BallotCast({
                           onClick={() => {
                             setVotePin("");
                             setPinError("");
-                            setVoteStage("idle");
+                            setFaceToken("");
+                            setStepUpPhase("face");
+                            setFallbackOtpSent(false);
+                            setFallbackEmailCode("");
+                            setFallbackSmsCode("");
+                            setFallbackError("");
+                            setVoteStage("face_check");
                             setConfirmTarget({ election: el, pos });
                           }}
                           disabled={el.state !== "Open" || chosenIdx === undefined}
@@ -483,22 +516,25 @@ export default function BallotCast({
         <div style={{ marginTop: "var(--space-4)" }}>
           <Stepper
             steps={[
-              { id: "encrypting", label: t("pin.stepEncrypt") },
+              { id: "confirm_choice", label: t("pin.stepConfirmChoice") },
+              { id: "face_check", label: t("pin.stepFaceCheck") },
               { id: "verify_pin", label: t("pin.stepVerify") },
               { id: "approve_metamask", label: t("pin.stepApprove") },
               { id: "confirming", label: t("pin.stepConfirming") },
               { id: "receipt", label: t("pin.stepReceipt") },
             ]}
             activeIndex={
-              voteStage === "encrypting"
+              voteStage === "confirm_choice"
                 ? 0
-                : voteStage === "verify_pin"
+                : voteStage === "face_check"
                 ? 1
-                : voteStage === "approve_metamask"
+                : voteStage === "verify_pin"
                 ? 2
-                : voteStage === "confirming"
+                : voteStage === "approve_metamask"
                 ? 3
-                : 4
+                : voteStage === "confirming"
+                ? 4
+                : 5
             }
           />
         </div>
@@ -510,7 +546,7 @@ export default function BallotCast({
         </Alert>
       )}
 
-      {(needsConnectWallet || wrongNetwork || canRetry) && (
+          {(needsConnectWallet || wrongNetwork || canRetry || nonceSyncTarget !== null) && (
         <div style={{ marginTop: "var(--space-3)", display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
           {needsConnectWallet && (
             <Button
@@ -545,6 +581,34 @@ export default function BallotCast({
               }}
             >
               {t("pin.switchNetwork")}
+            </Button>
+          )}
+          {nonceSyncTarget !== null && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={async () => {
+                try {
+                  if (!window.ethereum) return;
+                  const accounts = (await window.ethereum.request({ method: "eth_accounts" })) as string[];
+                  const addr = accounts?.[0] || connectedWallet;
+                  if (!addr) return;
+                  const res = await fetch(`${API_BASE}/api/session/dev-sync-nonce`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ address: addr, nonce: nonceSyncTarget }),
+                  });
+                  if (res.ok) {
+                    const syncedTo = nonceSyncTarget;
+                    setNonceSyncTarget(null);
+                    setStatusMsg({ variant: "success", text: `Synced local Hardhat nonce to ${syncedTo}. Click Retry now.` });
+                  }
+                } catch {
+                  // ignore
+                }
+              }}
+            >
+              Sync Hardhat Nonce ({nonceSyncTarget})
             </Button>
           )}
           {canRetry && lastTarget && (
@@ -617,7 +681,112 @@ export default function BallotCast({
                 position: confirmTarget.pos.name,
               })}
             </p>
-            {activePinEnabled && (
+
+            {stepUpPhase === "face" && (
+              <div style={{ marginBottom: "var(--space-4)" }}>
+                <FaceChallenge
+                  initialVoterId={voterId}
+                  initialMode="verify"
+                  electionId={confirmTarget.election.id}
+                  lockToVerify
+                  onStepUpSuccess={(tok) => {
+                    setFaceToken(tok);
+                    setStepUpPhase("pin");
+                    setVoteStage("verify_pin");
+                  }}
+                  onUseOtpFallback={() => {
+                    setStepUpPhase("fallback_otp");
+                  }}
+                />
+              </div>
+            )}
+
+            {stepUpPhase === "fallback_otp" && (
+              <div style={{ display: "grid", gap: "var(--space-3)", marginBottom: "var(--space-4)" }}>
+                <Alert variant="warning">{t("pin.fallbackDualOtpDesc")}</Alert>
+                <div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={fallbackBusy}
+                    onClick={async () => {
+                      setFallbackError("");
+                      setFallbackBusy(true);
+                      try {
+                        const headers: Record<string, string> = { "Content-Type": "application/json" };
+                        if (inMemoryToken) headers["Authorization"] = `Bearer ${inMemoryToken}`;
+                        const res = await fetch(`${API_BASE}/api/auth/vote-fallback/request`, {
+                          method: "POST",
+                          credentials: "include",
+                          headers,
+                          body: JSON.stringify({ election_id: confirmTarget.election.id }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                          setFallbackError(data.detail || t("otpDeliveryUnavailable"));
+                        } else {
+                          setFallbackOtpSent(true);
+                        }
+                      } catch {
+                        setFallbackError(t("otpDeliveryUnavailable"));
+                      } finally {
+                        setFallbackBusy(false);
+                      }
+                    }}
+                  >
+                    {t("pin.requestFallbackOtpBtn")}
+                  </Button>
+                </div>
+                {fallbackOtpSent && (
+                  <>
+                    <OtpInput label={t("emailOtpLabel")} value={fallbackEmailCode} onChange={setFallbackEmailCode} />
+                    <OtpInput label={t("smsOtpLabel")} value={fallbackSmsCode} onChange={setFallbackSmsCode} />
+                    <div>
+                      <Button
+                        size="sm"
+                        loading={fallbackBusy}
+                        disabled={fallbackEmailCode.length !== 6 || fallbackSmsCode.length !== 6}
+                        onClick={async () => {
+                          setFallbackError("");
+                          setFallbackBusy(true);
+                          try {
+                            const headers: Record<string, string> = { "Content-Type": "application/json" };
+                            if (inMemoryToken) headers["Authorization"] = `Bearer ${inMemoryToken}`;
+                            const res = await fetch(`${API_BASE}/api/auth/vote-fallback/verify`, {
+                              method: "POST",
+                              credentials: "include",
+                              headers,
+                              body: JSON.stringify({
+                                election_id: confirmTarget.election.id,
+                                email_code: fallbackEmailCode,
+                                sms_code: fallbackSmsCode,
+                              }),
+                            });
+                            const data = await res.json();
+                            if (res.ok && data.face_token) {
+                              setFaceToken(data.face_token);
+                              setStepUpPhase("pin");
+                              setVoteStage("verify_pin");
+                            } else {
+                              setFallbackError(data.detail || t("loginOtpInvalid"));
+                            }
+                          } catch {
+                            setFallbackError(t("loginOtpInvalid"));
+                          } finally {
+                            setFallbackBusy(false);
+                          }
+                        }}
+                      >
+                        {t("pin.verifyFallbackOtpBtn")}
+                      </Button>
+                    </div>
+                  </>
+                )}
+                {fallbackError && <Alert variant="error">{fallbackError}</Alert>}
+              </div>
+            )}
+
+            {stepUpPhase === "pin" && activePinEnabled && (
               <div style={{ marginBottom: "var(--space-4)" }}>
                 <Input
                   label={t("pin.enterPrompt")}
@@ -653,9 +822,11 @@ export default function BallotCast({
               >
                 {t("cancelBtn")}
               </Button>
-              <Button onClick={submitConfirmedBallot} loading={submitting}>
-                {t("confirmEncryptBtn")}
-              </Button>
+              {stepUpPhase === "pin" && (
+                <Button onClick={submitConfirmedBallot} loading={submitting}>
+                  {t("confirmEncryptBtn")}
+                </Button>
+              )}
             </div>
           </>
         )}

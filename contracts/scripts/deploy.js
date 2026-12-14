@@ -1,4 +1,5 @@
 const hre = require("hardhat");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -22,6 +23,7 @@ async function main() {
   const deploymentInfo = {
     address,
     contractAddress: address,
+    deploymentId: crypto.randomUUID(),
     chainId,
     deployedBlock,
     abiVersion: "2.0.0",

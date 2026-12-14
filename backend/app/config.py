@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     approver_initial_password: str = ""
 
     # OTP Authentication & Delivery
+    app_name: str = "VoteVault"
+    app_env: str = "development"
+    email_provider: str = ""  # "brevo_api" | "smtp" | "console"
+    brevo_api_key: str = ""
+    brevo_sender_email: str = ""
     otp_dev_mock: bool = True
     otp_expiry_seconds: int = 300
     otp_fallback_expiry_seconds: int = 180

@@ -260,11 +260,15 @@ export function decodeContractError(err: unknown, t: TFunction): string {
     return t(`contractErrors.${errorName}`);
   }
 
+  const rawCombined = [e?.info?.error?.message, e?.error?.message, e?.shortMessage, e?.message]
+    .filter(Boolean)
+    .join(" ");
+  if (/nonce too high|nonce has already been used|incorrect nonce|nonce.*expected/i.test(rawCombined)) {
+    return t("contractErrors.nonceTooHigh");
+  }
+
   const innerMsg = e?.info?.error?.message || e?.error?.message;
   if (innerMsg) {
-    if (/nonce/i.test(innerMsg)) {
-      return `${innerMsg} (Open MetaMask -> Settings -> Advanced -> Clear activity tab data)`;
-    }
     return innerMsg;
   }
 

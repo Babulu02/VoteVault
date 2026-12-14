@@ -1,4 +1,6 @@
 import re
+import secrets
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from eth_account import Account
@@ -14,7 +16,7 @@ from app.auth.session import create_jwt
 from app.config import settings
 from app.db import Base, get_db
 from app.main import app
-from app.models import AuditLog, ElectionRecord, PositionRecord, Voter
+from app.models import AuditLog, ElectionRecord, FaceStepUpToken, PositionRecord, Voter
 from app.routes.otp_auth import get_otp_service
 
 
@@ -104,23 +106,39 @@ def test_vote_authorize_lockout_otp_unlock_and_eip712_voucher(pin_env):
     token = create_jwt("voter-pin-1", "voter")
     headers = {"Authorization": f"Bearer {token}"}
 
+    def _issue_face_token() -> str:
+        jti = secrets.token_hex(16)
+        with TestingSession() as db:
+            db.add(
+                FaceStepUpToken(
+                    jti=jti,
+                    voter_id="voter-pin-1",
+                    election_id=1,
+                    mode="face",
+                    used=False,
+                    expires_at=datetime.now(timezone.utc) + timedelta(seconds=120),
+                )
+            )
+            db.commit()
+        return create_jwt("voter-pin-1", "vote_face_stepup", ttl_seconds=120, extra_claims={"jti": jti, "election_id": 1, "mode": "face"})
+
     # 2 wrong attempts -> 401; 3rd wrong attempt -> 423 Locked
     r1 = client.post(
         "/vote/authorize",
         headers=headers,
-        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "9998", "contract_address": contract_addr},
+        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "9998", "face_token": _issue_face_token(), "contract_address": contract_addr},
     )
     assert r1.status_code == 401
     r2 = client.post(
         "/vote/authorize",
         headers=headers,
-        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "9998", "contract_address": contract_addr},
+        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "9998", "face_token": _issue_face_token(), "contract_address": contract_addr},
     )
     assert r2.status_code == 401
     r3 = client.post(
         "/vote/authorize",
         headers=headers,
-        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "9998", "contract_address": contract_addr},
+        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "9998", "face_token": _issue_face_token(), "contract_address": contract_addr},
     )
     assert r3.status_code == 423
 
@@ -128,7 +146,7 @@ def test_vote_authorize_lockout_otp_unlock_and_eip712_voucher(pin_env):
     locked_res = client.post(
         "/vote/authorize",
         headers=headers,
-        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "4829", "contract_address": contract_addr},
+        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "4829", "face_token": _issue_face_token(), "contract_address": contract_addr},
     )
     assert locked_res.status_code == 423
 
@@ -147,7 +165,7 @@ def test_vote_authorize_lockout_otp_unlock_and_eip712_voucher(pin_env):
     ok = client.post(
         "/vote/authorize",
         headers=headers,
-        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "4829", "contract_address": contract_addr},
+        json={"election_id": 1, "position_id": 1, "wallet_address": wallet_addr, "ciphertext_hash": ct_hash, "pin": "4829", "face_token": _issue_face_token(), "contract_address": contract_addr},
     )
     assert ok.status_code == 200
     data = ok.json()

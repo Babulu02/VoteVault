@@ -11,6 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.biometrics.face_embedder import ArcFaceEmbedder, SFaceEmbedder, build_embedder
+from app.auth.session import create_jwt
 from app.biometrics.liveness import SilentFaceAntiSpoofDetector
 from app.biometrics.pose_estimator import (
     PoseEstimation,
@@ -119,10 +120,13 @@ def test_multiframe_burst_median_yaw_best_frame_and_debug_audit(tmp_path, monkey
     app.dependency_overrides[get_face_service] = lambda: svc
     client = TestClient(app)
 
+    reg_tok = create_jwt("vreg:email:burst@example.com", "voter_reg_verified")
     enroll_res = client.post(
         "/api/face/enroll",
         json={
             "voter_id": "burst-v1",
+            "consent_accepted": True,
+            "registration_token": reg_tok,
             "frames": {
                 "center": [_b64_from_path(p) for p in samples["center"]],
                 "left": [_b64_from_path(p) for p in samples["left"]],

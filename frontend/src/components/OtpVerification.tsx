@@ -13,7 +13,7 @@ export interface OtpVerificationProps {
 }
 
 export default function OtpVerification({
-  initialVoterId = "voter-001",
+  initialVoterId = "",
   initialFallback = false,
   onContinue,
 }: OtpVerificationProps) {

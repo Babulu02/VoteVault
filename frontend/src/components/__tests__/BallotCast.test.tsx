@@ -7,6 +7,14 @@ import { SessionProvider } from "../../context/SessionContext";
 import * as web3Service from "../../services/web3";
 import BallotCast from "../BallotCast";
 
+vi.mock("../FaceChallenge", () => ({
+  default: ({ onStepUpSuccess }: { onStepUpSuccess?: (tok: string, vid: string) => void }) => (
+    <button type="button" onClick={() => onStepUpSuccess?.("mock-face-stepup-token", "VOT123")}>
+      Complete Face Step-Up
+    </button>
+  ),
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -80,6 +88,7 @@ describe("BallotCast Phase 4 flow", () => {
     fireEvent.click(castBtn);
 
     // Enter wrong PIN -> /vote/authorize fails -> MetaMask eth_sendTransaction never called
+    fireEvent.click(screen.getByRole("button", { name: "Complete Face Step-Up" }));
     const pinInput = screen.getByLabelText(/Enter your 4-digit voting PIN/i);
     fireEvent.change(pinInput, { target: { value: "9998" } });
     fireEvent.click(screen.getByRole("button", { name: "Encrypt & Submit" }));
@@ -138,6 +147,7 @@ describe("BallotCast Phase 4 flow", () => {
     await waitFor(() => expect(screen.getByText("General Election")).toBeTruthy());
     fireEvent.click(screen.getByText("Bob"));
     fireEvent.click(screen.getByRole("button", { name: "Encrypt (Paillier) & Cast Vote" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete Face Step-Up" }));
     fireEvent.change(screen.getByLabelText(/Enter your 4-digit voting PIN/i), { target: { value: "4829" } });
     fireEvent.click(screen.getByRole("button", { name: "Encrypt & Submit" }));
 
@@ -195,6 +205,7 @@ describe("BallotCast Phase 4 flow", () => {
     await waitFor(() => expect(screen.getByText("General Election")).toBeTruthy());
     fireEvent.click(screen.getByText("Bob"));
     fireEvent.click(screen.getByRole("button", { name: "Encrypt (Paillier) & Cast Vote" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete Face Step-Up" }));
     fireEvent.change(screen.getByLabelText(/Enter your 4-digit voting PIN/i), { target: { value: "4829" } });
     fireEvent.click(screen.getByRole("button", { name: "Encrypt & Submit" }));
 
@@ -285,6 +296,7 @@ describe("BallotCast Phase 4 flow", () => {
     await waitFor(() => expect(screen.getByText("General Election")).toBeTruthy());
     fireEvent.click(screen.getByText("Bob"));
     fireEvent.click(screen.getByRole("button", { name: "Encrypt (Paillier) & Cast Vote" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete Face Step-Up" }));
     fireEvent.change(screen.getByLabelText(/Enter your 4-digit voting PIN/i), { target: { value: "4829" } });
     fireEvent.click(screen.getByRole("button", { name: "Encrypt & Submit" }));
 

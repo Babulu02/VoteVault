@@ -41,6 +41,18 @@ def _rpc_call(method: str, params: list[Any]) -> Any:
     return payload.get("result")
 
 
+def get_code_at_address(address: str) -> str | None:
+    """Return on-chain bytecode at `address`, or None if the RPC is unreachable."""
+    addr = (address or "").strip()
+    if not addr.startswith("0x") or len(addr) != 42:
+        return "0x"
+    try:
+        res = _rpc_call("eth_getCode", [addr, "latest"])
+        return str(res) if res is not None else "0x"
+    except Exception:
+        return None
+
+
 _CONFIG_CACHE: tuple[float, dict[str, Any]] | None = None
 _CONFIG_CACHE_TTL_SECONDS = 5.0
 
@@ -77,6 +89,7 @@ def get_deployment_config(*, force_refresh: bool = False) -> dict[str, Any]:
 
     cfg = {
         "contractAddress": contract_addr,
+        "deploymentId": str(dep_data.get("deploymentId") or ""),
         "chainId": chain_id,
         "networkName": "Hardhat Local" if chain_id == 31337 else str(dep_data.get("network") or f"Chain {chain_id}"),
         "rpcUrl": settings.hardhat_rpc_url,

@@ -15,7 +15,7 @@ from app.auth.aadhaar_service import (
 from app.auth.audit_service import append_audit_log, verify_audit_chain
 from app.auth.otp_service import generate_otp_code, hash_otp, verify_otp_hash
 from app.auth.password_service import hash_password, verify_password
-from app.auth.providers import build_default_providers
+from app.auth.providers import FRIENDLY_OTP_DELIVERY_ERROR, ProviderDeliveryError, build_default_providers
 from app.auth.session import create_jwt
 from app.config import settings
 from app.db import get_db
@@ -79,11 +79,24 @@ def _issue_email_otp(db: Session, subject_key: str, to_email: str, label: str) -
         )
     )
     email_provider, _ = build_default_providers()
-    email_provider.send_email(
-        to_email,
-        f"VoteVault {label} Verification Code",
-        f"Your VoteVault 6-digit verification code is: {code}. It expires in 5 minutes.",
-    )
+    try:
+        email_provider.send_email(
+            to_email,
+            f"VoteVault {label} Verification Code",
+            f"Your VoteVault 6-digit verification code is: {code}. It expires in 5 minutes.",
+        )
+    except ProviderDeliveryError as exc:
+        db.rollback()
+        append_audit_log(
+            db,
+            subject_key,
+            "OTP_DELIVERY_FAILED",
+            "FAILURE",
+            f"Provider delivery failed: {exc.provider}:{exc.reason_code}",
+            actor_role="guest",
+        )
+        db.commit()
+        raise HTTPException(status_code=503, detail=FRIENDLY_OTP_DELIVERY_ERROR) from None
 
 
 def _verify_email_otp(db: Session, subject_key: str, code: str) -> bool:

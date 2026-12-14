@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth.otp_service import generate_otp_code, hash_otp, verify_otp_hash
-from app.auth.providers import build_default_providers
+from app.auth.providers import FRIENDLY_OTP_DELIVERY_ERROR, ProviderDeliveryError, build_default_providers
 from app.auth.session import create_jwt, decode_jwt
 from app.config import settings
 from app.db import get_db
@@ -207,11 +207,25 @@ def admin_verify_signature(req: AdminVerifySigRequest, db: Session = Depends(get
         )
     )
     email_provider, _ = build_default_providers()
-    email_provider.send_email(
-        settings.admin_email,
-        "VoteVault EA Admin Login OTP",
-        f"Your Electoral Authority login OTP is {code}. Expires in 300 seconds.",
-    )
+    try:
+        email_provider.send_email(
+            settings.admin_email,
+            "VoteVault EA Admin Login OTP",
+            f"Your Electoral Authority login OTP is {code}. Expires in 300 seconds.",
+        )
+    except ProviderDeliveryError as exc:
+        db.rollback()
+        db.add(
+            AuditLog(
+                voter_id="EA",
+                actor_role="admin",
+                action="OTP_DELIVERY_FAILED",
+                result="FAILURE",
+                reason=f"Provider delivery failed: {exc.provider}:{exc.reason_code}",
+            )
+        )
+        db.commit()
+        raise HTTPException(status_code=503, detail=FRIENDLY_OTP_DELIVERY_ERROR) from None
     db.add(AuditLog(voter_id="EA", action="ADMIN_OTP_SENT", result="SUCCESS", reason=f"Sent admin OTP to {settings.admin_email}"))
     db.commit()
     return {"status": "admin_otp_sent", "admin_email": settings.admin_email}

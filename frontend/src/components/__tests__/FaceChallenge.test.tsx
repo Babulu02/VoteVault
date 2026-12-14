@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "../../i18n/config";
+import { ConfigProvider } from "../../context/ConfigContext";
 import FaceChallenge from "../FaceChallenge";
 import { faceReducer, initialFaceState, validateVoterInputs } from "../faceMachine";
 
@@ -74,6 +75,19 @@ describe("faceMachine state transitions and validation", () => {
 describe("FaceChallenge component lifecycle", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        contractAddress: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+        chainId: 31337,
+        networkName: "Hardhat Local",
+        rpcUrl: "http://127.0.0.1:8545",
+        abiVersion: "2.0.0",
+        devMode: true,
+        voteSubmission: "metamask",
+        pinEnabled: true,
+      }),
+    } as Response);
   });
 
   afterEach(() => {
@@ -87,14 +101,18 @@ describe("FaceChallenge component lifecycle", () => {
       configurable: true,
     });
 
-    render(<FaceChallenge />);
+    render(
+      <ConfigProvider>
+        <FaceChallenge initialVoterId="voter-001" />
+      </ConfigProvider>
+    );
     const phoneInput = screen.getByPlaceholderText("+919876543210");
     fireEvent.change(phoneInput, { target: { value: "9876543210" } });
     fireEvent.click(screen.getByText(/Enroll/i));
 
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(getUserMedia).not.toHaveBeenCalled();
-    expect(screen.getByTestId("face-phase").textContent).toContain("IDLE");
+    await waitFor(() => expect(screen.getByTestId("face-phase").textContent).toContain("IDLE"));
   });
 
   it("stops MediaStream tracks on FAILED camera error and renders Retry & Continue buttons", async () => {
@@ -106,7 +124,11 @@ describe("FaceChallenge component lifecycle", () => {
     });
 
     const onContinue = vi.fn();
-    render(<FaceChallenge onContinue={onContinue} />);
+    render(
+      <ConfigProvider>
+        <FaceChallenge initialVoterId="voter-001" onContinue={onContinue} />
+      </ConfigProvider>
+    );
     fireEvent.change(screen.getByPlaceholderText("name@example.com"), { target: { value: "voter001@example.com" } });
     fireEvent.change(screen.getByPlaceholderText("+919876543210"), { target: { value: "+919876543210" } });
     fireEvent.change(screen.getByLabelText(/4-Digit Voting PIN/i), { target: { value: "4829" } });
@@ -133,7 +155,11 @@ describe("FaceChallenge component lifecycle", () => {
       configurable: true,
     });
 
-    render(<FaceChallenge />);
+    render(
+      <ConfigProvider>
+        <FaceChallenge initialVoterId="voter-001" />
+      </ConfigProvider>
+    );
     fireEvent.change(screen.getByPlaceholderText("name@example.com"), { target: { value: "voter001@example.com" } });
     fireEvent.change(screen.getByPlaceholderText("+919876543210"), { target: { value: "+919876543210" } });
     fireEvent.change(screen.getByLabelText(/4-Digit Voting PIN/i), { target: { value: "4829" } });

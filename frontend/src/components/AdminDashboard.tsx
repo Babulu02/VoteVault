@@ -121,7 +121,7 @@ export default function AdminDashboard({ contractAddress }: { contractAddress: s
   const loadOverview = useCallback(async () => {
     const [ovRes, elRes] = await Promise.all([
       fetch(`${API_BASE}/api/election/admin/overview`, { credentials: "include", headers: authHeaders() }),
-      fetch(`${API_BASE}/api/election/list`, { credentials: "include" }),
+      fetch(`${API_BASE}/api/election/list?include_stale=true`, { credentials: "include" }),
     ]);
     if (ovRes.ok) setOverview(await ovRes.json());
     if (elRes.ok) setElections(await elRes.json());
@@ -252,7 +252,9 @@ export default function AdminDashboard({ contractAddress }: { contractAddress: s
       await loadOverview();
     } catch (err) {
       const msg = decodeContractError(err, t);
-      const m = msg.match(/Expected nonce to be \d+ but got (\d+)/i);
+      const e = err as { message?: string; shortMessage?: string; info?: { error?: { message?: string } }; error?: { message?: string } };
+      const rawErr = [e?.info?.error?.message, e?.error?.message, e?.shortMessage, e?.message].filter(Boolean).join(" ");
+      const m = rawErr.match(/Expected nonce to be \d+ but got (\d+)/i);
       if (m) {
         setNonceSyncTarget(Number(m[1]));
       }
@@ -583,6 +585,11 @@ export default function AdminDashboard({ contractAddress }: { contractAddress: s
                           </div>
                         )}
                       </>
+                    )}
+                    {e.state === "STALE" && (
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--color-danger-600)" }}>
+                        {t("staleElectionNote")}
+                      </span>
                     )}
                     {e.state === "TIE" && (
                       <>

@@ -7,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.auth.audit_service import append_audit_log
 from app.auth.pin_service import sign_vote_voucher, verify_pin_hash
+from app.auth.session import decode_jwt
 from app.config import settings
 from app.crypto.chain_relayer import resolve_contract_address
 from app.db import get_db
-from app.models import ElectionRecord, OTPRateLimit, PositionRecord, Voter
+from app.models import ElectionRecord, FaceStepUpToken, OTPRateLimit, PositionRecord, Voter
 from app.routes.session import get_current_session
 
 router = APIRouter(tags=["vote-auth"])
@@ -44,6 +45,7 @@ class VoteAuthorizeInput(BaseModel):
     wallet_address: str | None = Field(default=None, min_length=42, max_length=42)
     ciphertext_hash: str = Field(..., min_length=66, max_length=66)
     pin: str | None = Field(default=None, min_length=4, max_length=4)
+    face_token: str | None = None
     contract_address: str | None = None
 
 
@@ -64,10 +66,51 @@ def authorize_vote(
     if voter is None:
         raise HTTPException(status_code=404, detail="Voter not registered")
 
-    if not voter.otp_verified or (not voter.face_verified and not voter.otp_fallback_triggered):
-        append_audit_log(db, voter_id, "PIN_AUTH", "FAILURE", "Face + OTP authentication incomplete", actor_role="voter")
+    if not voter.otp_verified:
+        append_audit_log(db, voter_id, "PIN_AUTH", "FAILURE", "Voter OTP session incomplete", actor_role="voter")
         db.commit()
-        raise HTTPException(status_code=403, detail="Complete face + OTP authentication (or logged OTP fallback) first")
+        raise HTTPException(status_code=403, detail="Complete OTP login first")
+
+    # Step 2 (step-up): require a fresh single-use face_verified (or fallback) token bound to voter + election
+    if not req.face_token:
+        append_audit_log(db, voter_id, "VOTE_STEPUP_FACE", "FAILURE", f"Missing face verification token for election={req.election_id}", actor_role="voter")
+        db.commit()
+        raise HTTPException(status_code=403, detail="Fresh face verification is required before PIN authorization")
+
+    try:
+        face_claims = decode_jwt(req.face_token)
+    except Exception:
+        append_audit_log(db, voter_id, "VOTE_STEPUP_FACE", "FAILURE", f"Expired or invalid face token for election={req.election_id}", actor_role="voter")
+        db.commit()
+        raise HTTPException(status_code=403, detail="Face verification expired or invalid. Please verify your face again.") from None
+
+    if (
+        face_claims.get("role") != "vote_face_stepup"
+        or face_claims.get("sub") != voter_id
+        or int(face_claims.get("election_id") or 0) != req.election_id
+        or not face_claims.get("jti")
+    ):
+        append_audit_log(db, voter_id, "VOTE_STEPUP_FACE", "FAILURE", f"Face token binding mismatch for election={req.election_id}", actor_role="voter")
+        db.commit()
+        raise HTTPException(status_code=403, detail="Face verification token does not match this voter or election.")
+
+    stepup = (
+        db.query(FaceStepUpToken)
+        .filter(
+            FaceStepUpToken.jti == face_claims["jti"],
+            FaceStepUpToken.voter_id == voter_id,
+            FaceStepUpToken.election_id == req.election_id,
+        )
+        .first()
+    )
+    now_utc = _utcnow()
+    exp_utc = stepup.expires_at.replace(tzinfo=timezone.utc) if (stepup and stepup.expires_at.tzinfo is None) else (stepup.expires_at if stepup else None)
+    if stepup is None or stepup.used or (exp_utc is not None and exp_utc < now_utc):
+        append_audit_log(db, voter_id, "VOTE_STEPUP_FACE", "FAILURE", f"Reused or expired face token for election={req.election_id}", actor_role="voter")
+        db.commit()
+        raise HTTPException(status_code=403, detail="Face verification token already used or expired.")
+
+    stepup.used = True
 
     client_ip = request.client.host if request.client else "127.0.0.1"
     _check_pin_rate_limit(db, voter_id, client_ip)
@@ -119,6 +162,13 @@ def authorize_vote(
         if not req.wallet_address:
             raise HTTPException(status_code=400, detail="Connected MetaMask wallet address is required")
         wallet_addr = req.wallet_address
+        if settings.ea_wallet_address and wallet_addr.lower() == settings.ea_wallet_address.lower():
+            append_audit_log(db, voter_id, "PIN_AUTH", "FAILURE", "EA wallet rejected for voter castVote", actor_role="voter")
+            db.commit()
+            raise HTTPException(
+                status_code=403,
+                detail="Please switch to a voter wallet in MetaMask; the Electoral Authority wallet cannot cast a vote.",
+            )
 
     target_contract = resolve_contract_address(req.contract_address)
     signed = sign_vote_voucher(

@@ -10,6 +10,8 @@ import {
   Pose,
   validateVoterInputs,
 } from "./faceMachine";
+import { useConfig } from "../context/ConfigContext";
+import { useOptionalSession } from "../context/SessionContext";
 import { Alert, Badge, Button, Card, Input } from "./ui";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
@@ -36,7 +38,10 @@ interface PreviewState {
 export interface FaceChallengeProps {
   initialVoterId?: string;
   initialMode?: "enroll" | "verify";
+  electionId?: number;
+  lockToVerify?: boolean;
   onContinue?: (voterId: string, mode: "enroll" | "verify") => void;
+  onStepUpSuccess?: (faceToken: string, voterId: string) => void;
   onUseOtpFallback?: (voterId: string) => void;
 }
 
@@ -61,12 +66,18 @@ function getRingStatus(preview: PreviewState | null, targetPose: Pose): RingStat
 }
 
 export default function FaceChallenge({
-  initialVoterId = "voter-001",
+  initialVoterId = "",
   initialMode = "enroll",
+  electionId,
+  lockToVerify = false,
   onContinue,
+  onStepUpSuccess,
   onUseOtpFallback,
 }: FaceChallengeProps) {
   const { t, i18n } = useTranslation();
+  const { devMode } = useConfig();
+  const sessionCtx = useOptionalSession();
+  const inMemoryToken = sessionCtx?.inMemoryToken ?? null;
   const [state, dispatch] = useReducer(faceReducer, undefined, () => ({
     ...initialFaceState(),
     mode: initialMode,
@@ -113,12 +124,12 @@ export default function FaceChallenge({
   async function handleStart(targetMode: "enroll" | "verify") {
     if (state.phase === "CAMERA_STARTING" || state.phase === "SUBMITTING") return;
 
-    const check = validateVoterInputs(voterId, email, phone);
-    if (!check.ok) {
-      setValidationError(t(check.errorKey || "invalidVoterId"));
-      return;
-    }
     if (targetMode === "enroll") {
+      const check = validateVoterInputs(voterId, email, phone);
+      if (!check.ok) {
+        setValidationError(t(check.errorKey || "invalidVoterId"));
+        return;
+      }
       if (!/^\d{4}$/.test(pin) || pin === "0000" || pin === "1234" || /^(\d)\1{3}$/.test(pin)) {
         setValidationError(t("pin.invalid"));
         return;
@@ -127,6 +138,9 @@ export default function FaceChallenge({
         setValidationError(t("pin.mismatch"));
         return;
       }
+    } else if (voterId.trim().length < 3) {
+      setValidationError(t("invalidVoterId"));
+      return;
     }
     setValidationError("");
     setPreview(null);
@@ -231,13 +245,19 @@ export default function FaceChallenge({
             });
           }
         } else if (state.nonce) {
+          const headers: Record<string, string> = { "Content-Type": "application/json" };
+          if (inMemoryToken) {
+            headers["Authorization"] = `Bearer ${inMemoryToken}`;
+          }
           const res = await fetch(`${API_BASE}/api/face/verify`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            headers,
             body: JSON.stringify({
               voter_id: voterId.trim(),
               nonce: state.nonce,
               frames: state.captured,
+              ...(electionId ? { election_id: electionId } : {}),
             }),
           });
           const data = await res.json();
@@ -246,11 +266,14 @@ export default function FaceChallenge({
               type: "SUBMIT_SUCCESS",
               message: t("verifiedSuccess", { similarities: JSON.stringify(data.similarities) }),
             });
+            if (data.face_token && onStepUpSuccess) {
+              onStepUpSuccess(data.face_token, voterId.trim());
+            }
           } else {
             dispatch({
               type: "SUBMIT_ERROR",
               message: t("verifyFailed", { reason: data.reason, attempts: data.failed_attempts }),
-              faceLocked: Boolean(data.otp_fallback_triggered || data.face_locked),
+              faceLocked: Boolean(data.fallback_required || data.otp_fallback_triggered || data.face_locked),
             });
           }
         }
@@ -377,12 +400,15 @@ export default function FaceChallenge({
     <Card
       title={t("faceAuthTitle")}
       headerRight={
-        <span data-testid="face-phase" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-          {t("phaseLabel")}: {state.phase}
-        </span>
+        devMode ? (
+          <span data-testid="face-phase" style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+            {t("phaseLabel")}: {state.phase}
+          </span>
+        ) : undefined
       }
     >
-      <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginBottom: "var(--space-4)" }}>
+      {!lockToVerify && (
+        <div style={{ display: "grid", gap: "var(--space-3)", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginBottom: "var(--space-4)" }}>
         <Input
           label={t("voterIdLabel")}
           prefixIcon={<User size={16} strokeWidth={1.75} />}
@@ -437,17 +463,20 @@ export default function FaceChallenge({
             />
           </>
         )}
-      </div>
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center", marginBottom: "var(--space-4)" }}>
-        <Button
-          variant={initialMode === "enroll" ? "primary" : "secondary"}
-          onClick={() => handleStart("enroll")}
-          disabled={isBusy || isActive}
-          loading={isBusy && state.mode === "enroll"}
-        >
-          {t("enrollMode")}
-        </Button>
+        {!lockToVerify && (
+          <Button
+            variant={initialMode === "enroll" ? "primary" : "secondary"}
+            onClick={() => handleStart("enroll")}
+            disabled={isBusy || isActive}
+            loading={isBusy && state.mode === "enroll"}
+          >
+            {t("enrollMode")}
+          </Button>
+        )}
         <Button
           variant={initialMode === "verify" ? "primary" : "secondary"}
           onClick={() => handleStart("verify")}
@@ -461,10 +490,12 @@ export default function FaceChallenge({
             {t("stopCamera")}
           </Button>
         )}
-        <label style={{ fontSize: "var(--text-sm)", display: "inline-flex", alignItems: "center", gap: "var(--space-2)", minHeight: 44, marginLeft: "auto" }}>
-          <input type="checkbox" checked={showDebug} onChange={(e) => setShowDebug(e.target.checked)} />
-          <span>Debug Overlay</span>
-        </label>
+        {devMode && (
+          <label style={{ fontSize: "var(--text-sm)", display: "inline-flex", alignItems: "center", gap: "var(--space-2)", minHeight: 44, marginLeft: "auto" }}>
+            <input type="checkbox" checked={showDebug} onChange={(e) => setShowDebug(e.target.checked)} />
+            <span>Debug Overlay</span>
+          </label>
+        )}
       </div>
 
       {validationError && (

@@ -27,13 +27,19 @@ def _b64url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode((data + pad).encode("ascii"))
 
 
-def create_jwt(sub: str, role: str, ttl_seconds: int | None = None) -> str:
+def create_jwt(
+    sub: str,
+    role: str,
+    ttl_seconds: int | None = None,
+    extra_claims: dict[str, Any] | None = None,
+) -> str:
     now = int(time.time())
     exp = now + (ttl_seconds or settings.session_ttl_seconds)
     header = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
-    payload = _b64url_encode(
-        json.dumps({"sub": sub, "role": role, "iat": now, "exp": exp}, separators=(",", ":")).encode("utf-8")
-    )
+    body: dict[str, Any] = {"sub": sub, "role": role, "iat": now, "exp": exp}
+    if extra_claims:
+        body.update(extra_claims)
+    payload = _b64url_encode(json.dumps(body, separators=(",", ":")).encode("utf-8"))
     signing_input = f"{header}.{payload}".encode("ascii")
     sig = _b64url_encode(hmac.new(_get_secret(), signing_input, hashlib.sha256).digest())
     return f"{header}.{payload}.{sig}"

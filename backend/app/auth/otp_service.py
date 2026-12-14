@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.auth.otp_templates import format_otp_messages
-from app.auth.providers import EmailProvider, SmsProvider, build_default_providers
+from app.auth.providers import EmailProvider, ProviderDeliveryError, SmsProvider, build_default_providers
 from app.config import settings
 from app.models import AuditLog, OTPChallenge, OTPRateLimit, Voter
 
@@ -143,38 +143,51 @@ class OTPService:
         ).update({"used": True})
 
         sent_channels: list[str] = []
-        for ch in channels:
-            code = generate_otp_code()
-            salt = secrets.token_bytes(16)
-            otp_hash = hash_otp(code, salt)
-            db.add(
-                OTPChallenge(
-                    voter_id=voter_id,
-                    channel=ch,
-                    salt=salt,
-                    otp_hash=otp_hash,
-                    is_fallback=fallback,
-                    attempts=0,
-                    max_attempts=max_attempts,
-                    used=False,
-                    expires_at=expires_at,
+        try:
+            for ch in channels:
+                code = generate_otp_code()
+                salt = secrets.token_bytes(16)
+                otp_hash = hash_otp(code, salt)
+                db.add(
+                    OTPChallenge(
+                        voter_id=voter_id,
+                        channel=ch,
+                        salt=salt,
+                        otp_hash=otp_hash,
+                        is_fallback=fallback,
+                        attempts=0,
+                        max_attempts=max_attempts,
+                        used=False,
+                        expires_at=expires_at,
+                    )
                 )
+                msg_texts = format_otp_messages(lang, code, ttl)
+                if ch == "email":
+                    target = voter.email or f"{voter_id}@example.local"
+                    self.email_provider.send_email(
+                        target,
+                        msg_texts["email_subject"],
+                        msg_texts["email_body"],
+                    )
+                elif ch == "sms":
+                    target = voter.phone or "+10000000000"
+                    self.sms_provider.send_sms(
+                        target,
+                        msg_texts["sms_body"],
+                    )
+                sent_channels.append(ch)
+        except ProviderDeliveryError as exc:
+            # Do not consume rate-limit allowance or leave usable OTPChallenge rows behind
+            db.rollback()
+            _log_audit(
+                db,
+                voter_id,
+                "OTP_DELIVERY_FAILED",
+                "FAILURE",
+                f"Provider delivery failed: {exc.provider}:{exc.reason_code}",
             )
-            msg_texts = format_otp_messages(lang, code, ttl)
-            if ch == "email":
-                target = voter.email or f"{voter_id}@example.local"
-                self.email_provider.send_email(
-                    target,
-                    msg_texts["email_subject"],
-                    msg_texts["email_body"],
-                )
-            elif ch == "sms":
-                target = voter.phone or "+10000000000"
-                self.sms_provider.send_sms(
-                    target,
-                    msg_texts["sms_body"],
-                )
-            sent_channels.append(ch)
+            db.commit()
+            raise
 
         action = "FALLBACK_OTP_REQUEST" if fallback else "OTP_REQUEST"
         _log_audit(

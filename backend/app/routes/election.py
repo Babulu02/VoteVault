@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.audit_service import append_audit_log
 from app.config import settings
-from app.crypto.chain_relayer import relay_cast_vote, resolve_contract_address
+from app.crypto.chain_relayer import get_code_at_address, get_deployment_config, relay_cast_vote, resolve_contract_address
 from app.crypto.paillier_service import PaillierService
 from app.crypto.tally_scheduler import finalize_election_tally
 from app.db import get_db
@@ -76,7 +76,14 @@ def get_public_key(paillier: PaillierService = Depends(get_paillier_service)):
 
 @router.post("/create")
 def create_election(req: CreateElectionInput, db: Session = Depends(get_db)):
-    row = ElectionRecord(title=req.title, onchain_id=req.onchain_id, state="Created")
+    cfg = get_deployment_config()
+    row = ElectionRecord(
+        title=req.title,
+        onchain_id=req.onchain_id,
+        state="Created",
+        contract_address=cfg.get("contractAddress") or None,
+        deployment_id=cfg.get("deploymentId") or None,
+    )
     db.add(row)
     db.add(AuditLog(voter_id="EA", action="ELECTION_CREATED", result="SUCCESS", reason=req.title))
     db.commit()
@@ -141,10 +148,15 @@ def open_election_with_timer(
 
     now = datetime.now(timezone.utc)
     end_time = now + timedelta(seconds=req.duration_seconds)
+    cfg = get_deployment_config()
     election.state = "Open"
     election.start_time = now
     election.end_time = end_time
     election.duration_seconds = req.duration_seconds
+    if not election.contract_address and cfg.get("contractAddress"):
+        election.contract_address = cfg.get("contractAddress")
+    if not election.deployment_id and cfg.get("deploymentId"):
+        election.deployment_id = cfg.get("deploymentId")
     append_audit_log(
         db,
         session["sub"],
@@ -306,9 +318,59 @@ def update_election_state(election_id: int, req: UpdateStateInput, db: Session =
     return {"id": election.id, "state": election.state}
 
 
+def mark_stale_elections_on_startup(db: Session) -> int:
+    """Mark Created/Open elections as STALE if their contract/deployment no longer exists on-chain."""
+    cfg = get_deployment_config(force_refresh=True)
+    active_addr = (cfg.get("contractAddress") or "").strip().lower()
+    active_dep_id = (cfg.get("deploymentId") or "").strip()
+
+    rows = db.query(ElectionRecord).filter(ElectionRecord.state.in_(("Created", "Open"))).all()
+    if not rows:
+        return 0
+
+    code_cache: dict[str, str | None] = {}
+    marked = 0
+    for e in rows:
+        el_addr = (e.contract_address or "").strip().lower()
+        el_dep = (e.deployment_id or "").strip()
+
+        mismatch = False
+        if el_addr and active_addr and el_addr != active_addr:
+            mismatch = True
+        elif el_dep and active_dep_id and el_dep != active_dep_id:
+            mismatch = True
+        else:
+            check_addr = el_addr or active_addr
+            if check_addr:
+                if check_addr not in code_cache:
+                    code_cache[check_addr] = get_code_at_address(check_addr)
+                code = code_cache[check_addr]
+                if code is not None and (code == "0x" or len(code) <= 2):
+                    mismatch = True
+
+        if mismatch:
+            e.state = "STALE"
+            marked += 1
+
+    if marked:
+        append_audit_log(
+            db,
+            "system",
+            "ELECTIONS_MARKED_STALE",
+            "SUCCESS",
+            f"Marked {marked} election(s) STALE due to chain/contract reset",
+            actor_role="system",
+        )
+        db.commit()
+    return marked
+
+
 @router.get("/list")
-def list_elections(db: Session = Depends(get_db)):
-    elections = db.query(ElectionRecord).order_by(ElectionRecord.id.desc()).all()
+def list_elections(include_stale: bool = False, db: Session = Depends(get_db)):
+    q = db.query(ElectionRecord)
+    if not include_stale:
+        q = q.filter(ElectionRecord.state != "STALE")
+    elections = q.order_by(ElectionRecord.id.desc()).all()
     out = []
     for e in elections:
         votes_cast = db.query(EncryptedBallot).filter(EncryptedBallot.election_id == e.id).count()

@@ -180,10 +180,6 @@ export default function App() {
                 <Shield size={16} strokeWidth={1.75} />
                 <span>{t("adminLoginNav")}</span>
               </Link>
-              <Link to="/approver/login" className={`vv-sidebar-link ${location.pathname === "/approver/login" ? "vv-sidebar-link--active" : ""}`}>
-                <UserCheck size={16} strokeWidth={1.75} />
-                <span>{t("approverLoginNav")}</span>
-              </Link>
             </>
           )}
 
@@ -275,6 +271,7 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/results" element={<ResultsPage contractAddress={contractAddress} />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login" element={<VoterFlowPage />} />
           <Route path="/voter" element={<VoterFlowPage />} />
           <Route
             path="/ballot"

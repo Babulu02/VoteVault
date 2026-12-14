@@ -68,6 +68,19 @@ class FaceChallenge(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class FaceStepUpToken(Base):
+    __tablename__ = "face_stepup_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    jti = Column(String(64), unique=True, nullable=False, index=True)
+    voter_id = Column(String(128), nullable=False, index=True)
+    election_id = Column(Integer, nullable=False, index=True)
+    mode = Column(String(16), default="face", nullable=False)  # "face" | "fallback"
+    used = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
@@ -77,7 +90,7 @@ class AuditLog(Base):
     action = Column(String(64), nullable=False)
     result = Column(String(32), nullable=False)  # SUCCESS, FAILURE, LOCKED, FALLBACK_TRIGGERED
     reason = Column(Text, nullable=True)
-    nonce = Column(String(64), nullable=True)
+    nonce = Column(String(128), nullable=True)
     prev_hash = Column(String(64), nullable=True)
     row_hash = Column(String(64), nullable=True, index=True)
     timestamp = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
@@ -123,8 +136,10 @@ class ElectionRecord(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     onchain_id = Column(Integer, nullable=False, index=True)
+    contract_address = Column(String(42), nullable=True)
+    deployment_id = Column(String(64), nullable=True)
     title = Column(String(255), nullable=False)
-    state = Column(String(32), default="Created", nullable=False)  # Created, Open, Closed, Tallied, TIE
+    state = Column(String(32), default="Created", nullable=False)  # Created, Open, Closed, Tallied, TIE, STALE
     start_time = Column(DateTime(timezone=True), nullable=True)
     end_time = Column(DateTime(timezone=True), nullable=True)
     duration_seconds = Column(Integer, nullable=True)

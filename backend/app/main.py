@@ -1,15 +1,17 @@
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 
+from app.auth.providers import validate_startup_email_provider
 from app.config import settings
 from app.crypto.chain_relayer import get_deployment_config
 from app.crypto.tally_scheduler import start_scheduler, stop_scheduler
-from app.db import Base, engine, warmup_db_with_retry
+from app.db import Base, SessionLocal, engine, warmup_db_with_retry
 from app.routes.auth_roles import router as auth_roles_router
 from app.routes.chatbot import router as chatbot_router
-from app.routes.election import router as election_router
+from app.routes.election import mark_stale_elections_on_startup, router as election_router
 from app.routes.face_auth import router as face_auth_router
 from app.routes.otp_auth import router as otp_auth_router
 from app.routes.session import router as session_router
@@ -30,12 +32,24 @@ def _ensure_voter_pin_columns() -> None:
         if "pin_locked" not in cols:
             conn.execute(text("ALTER TABLE voters ADD COLUMN pin_locked BOOLEAN NOT NULL DEFAULT FALSE"))
 
+    if "elections" in insp.get_table_names():
+        el_cols = {c["name"] for c in insp.get_columns("elections")}
+        with engine.begin() as conn:
+            if "contract_address" not in el_cols:
+                conn.execute(text("ALTER TABLE elections ADD COLUMN contract_address VARCHAR(42)"))
+            if "deployment_id" not in el_cols:
+                conn.execute(text("ALTER TABLE elections ADD COLUMN deployment_id VARCHAR(64)"))
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    active_email_provider = validate_startup_email_provider()
+    logging.getLogger("evoting.otp").info("Active email provider: %s", active_email_provider)
     warmup_db_with_retry()
     Base.metadata.create_all(bind=engine)
     _ensure_voter_pin_columns()
+    with SessionLocal() as db:
+        mark_stale_elections_on_startup(db)
     start_scheduler()
     try:
         yield

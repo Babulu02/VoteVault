@@ -22,4 +22,18 @@ describe("decodeContractError", () => {
     expect(decodeContractError({ revert: { name: "InvalidSignature" } }, t)).toContain("Invalid authority voucher signature");
     expect(decodeContractError({ code: "ACTION_REJECTED" }, t)).toBe("You cancelled the transaction.");
   });
+
+  it("translates MetaMask Nonce too high RPC error without leaking raw text", () => {
+    const rawErr = {
+      info: {
+        error: {
+          message:
+            "RPC 0x7a69 Custom eth_sendRawTransaction: Nonce too high. Expected nonce to be 0 but got 1. Note that transactions can't be queued when automining.",
+        },
+      },
+    };
+    const decoded = decodeContractError(rawErr, t);
+    expect(decoded).toContain("Clear activity tab data");
+    expect(decoded).not.toContain("eth_sendRawTransaction");
+  });
 });

@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import "../../i18n/config";
+import i18n from "../../i18n/config";
 import ChatWidget from "../ChatWidget";
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  vi.restoreAllMocks();
+  await i18n.changeLanguage("en");
 });
 
 describe("ChatWidget icon-only launcher", () => {
@@ -31,5 +33,38 @@ describe("ChatWidget icon-only launcher", () => {
     expect(launcher.getAttribute("aria-expanded")).toBe("false");
     expect(launcher.getAttribute("aria-label")).toBe("Open help chat");
     expect(document.activeElement).toBe(launcher);
+  });
+
+  it("sends active i18n language (te/hi) to POST /chat and renders localized response", async () => {
+    await i18n.changeLanguage("te");
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        answer: "తెలుగు సమాధానం",
+        citations: ["registration.md#q1"],
+        refused: false,
+      }),
+    } as Response);
+
+    render(
+      <MemoryRouter>
+        <ChatWidget embedded />
+      </MemoryRouter>
+    );
+
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "నమోదు ఎలా?" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(screen.getByText("తెలుగు సమాధానం")).toBeTruthy();
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/\/chat$/),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ message: "నమోదు ఎలా?", language: "te" }),
+      })
+    );
   });
 });

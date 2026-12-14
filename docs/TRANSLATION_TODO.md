@@ -24,3 +24,10 @@ All Telugu (`te`) and Hindi (`hi`) strings added for VoteVault were machine-tran
 | :--- | :--- | :--- |
 | `navDashboard`, `statOpenElections`, `statPublishedResults`, `howItWorksTitle`, `howStep*` (`te.json`, `hi.json`) | Guest dashboard navigation, aggregate stat labels, and 5-step "How It Works" flow | Verify concise phrasing for small mobile cards. |
 | `publicResults*`, `verifyOnChainBtn`, `verifyMatchLabel`, `verifyMismatchLabel` (`te.json`, `hi.json`) | Public Results page headings, tally/tx hash labels, and on-chain `MATCH` / `MISMATCH` verification badges | Verify clarity of `MATCH` / `MISMATCH` labels in Telugu and Hindi. |
+
+## Multilingual RAG Chatbot Knowledge Base (`chatbot/knowledge/te/` & `chatbot/knowledge/hi/`)
+
+All 12 translated FAQ files carry the header `<!-- MACHINE-TRANSLATED, NEEDS NATIVE REVIEW -->` and require native-speaker review:
+
+- `chatbot/knowledge/te/election_schedule.md`, `face_challenge.md`, `otp_help.md`, `privacy_policy.md`, `registration.md`, `troubleshooting.md`
+- `chatbot/knowledge/hi/election_schedule.md`, `face_challenge.md`, `otp_help.md`, `privacy_policy.md`, `registration.md`, `troubleshooting.md`

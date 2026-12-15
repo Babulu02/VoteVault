@@ -111,6 +111,7 @@ def get_deployment_config(*, force_refresh: bool = False) -> dict[str, Any]:
         "deployedBlock": dep_data.get("deployedBlock"),
         "authoritySigner": authority_signer,
         "devMode": bool(settings.dev_mode),
+        "showPrototypeBanner": bool(settings.show_prototype_banner),
         "voteSubmission": settings.vote_submission.lower(),
         "pinEnabled": bool(settings.pin_enabled),
     }

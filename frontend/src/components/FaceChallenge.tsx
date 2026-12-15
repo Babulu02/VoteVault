@@ -14,7 +14,7 @@ import { useConfig } from "../context/ConfigContext";
 import { useOptionalSession } from "../context/SessionContext";
 import { Alert, Badge, Button, Card, Input } from "./ui";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 const POLL_MS = 180;
 
 interface PreviewState {

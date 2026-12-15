@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 
 export interface AppConfig {
   contractAddress: string;
@@ -10,6 +10,7 @@ export interface AppConfig {
   abiVersion: string;
   authoritySigner: string;
   devMode: boolean;
+  showPrototypeBanner: boolean;
   voteSubmission: "metamask" | "relayer";
   pinEnabled: boolean;
   loading: boolean;
@@ -24,6 +25,7 @@ const DEFAULT_CONFIG: AppConfig = {
   abiVersion: "2.0.0",
   authoritySigner: "",
   devMode: false,
+  showPrototypeBanner: import.meta.env.VITE_SHOW_PROTOTYPE_BANNER === "true",
   voteSubmission: "metamask",
   pinEnabled: true,
   loading: true,
@@ -53,6 +55,7 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
         abiVersion: String(data.abiVersion || "2.0.0"),
         authoritySigner: String(data.authoritySigner || ""),
         devMode: Boolean(data.devMode),
+        showPrototypeBanner: Boolean(data.showPrototypeBanner) || import.meta.env.VITE_SHOW_PROTOTYPE_BANNER === "true",
         voteSubmission: data.voteSubmission === "relayer" ? "relayer" : "metamask",
         pinEnabled: typeof data.pinEnabled === "boolean" ? data.pinEnabled : true,
         loading: false,

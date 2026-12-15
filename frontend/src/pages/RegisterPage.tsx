@@ -13,7 +13,7 @@ import {
 import { Alert, Badge, Button, Card, CopyField, Input, OtpInput, Stepper } from "../components/ui";
 import { computeAgeFromDob, formatAadhaar, isValidAadhaar } from "../utils/aadhaar";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 const POLL_MS = 180;
 
 function passwordStrength(pwd: string): "weak" | "fair" | "strong" {

@@ -1,0 +1,90 @@
+services:
+  - type: web
+    name: votevault-backend
+    runtime: python
+    region: singapore
+    plan: standard # 2 GB RAM recommended (measured peak RSS ~1.40 GB with ArcFace + MiniLM)
+    autoDeploy: false
+    healthCheckPath: /health
+    buildCommand: pip install -r backend/requirements.txt && python scripts/download_models.py
+    preDeployCommand: cd backend && alembic upgrade head
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: APP_ENV
+        value: production
+      - key: APP_NAME
+        value: VoteVault
+      - key: DEV_MODE
+        value: "false"
+      - key: OTP_DEV_MOCK
+        value: "false"
+      - key: PIN_ENABLED
+        value: "true"
+      - key: ADMIN_REQUIRE_OTP
+        value: "true"
+      - key: STORE_AADHAAR_ENCRYPTED
+        value: "true"
+      - key: VOTE_SUBMISSION
+        value: metamask
+      - key: FACE_EMBEDDER_BACKEND
+        value: arcface # set to "sface" for lower RAM footprint
+      - key: PAILLIER_KEY_BITS
+        value: "2048"
+      - key: CHAIN_ID
+        value: "11155111"
+      - key: SEPOLIA_RPC_URL
+        sync: false # SECRET: Alchemy/Infura Sepolia HTTPS URL
+      - key: CONTRACT_ADDRESS
+        value: "0xE878B30037ea7D60ac2ca1DcdBEaf484C4B89206"
+      - key: EA_WALLET_ADDRESS
+        value: "0xYOUR_EA_WALLET_ADDRESS"
+      - key: AUTHORITY_SIGNER_KEY
+        sync: false # SECRET: hex private key for EIP-712 vouchers & publishResult
+      - key: EA_PRIVATE_KEY
+        sync: false # SECRET: only needed if VOTE_SUBMISSION=relayer
+      - key: PAILLIER_N
+        sync: false # SECRET/KEY: 2048-bit Paillier modulus (or mount PAILLIER_PRIVATE_KEY_FILE)
+      - key: PAILLIER_P
+        sync: false # SECRET: Paillier prime p
+      - key: PAILLIER_Q
+        sync: false # SECRET: Paillier prime q
+      - key: DATABASE_URL
+        sync: false # SECRET: Neon pooled PostgreSQL URL (?sslmode=require)
+      - key: DIRECT_DATABASE_URL
+        sync: false # SECRET: Neon direct PostgreSQL URL for alembic pre-deploy
+      - key: SESSION_SECRET
+        sync: false # SECRET: random 32+ byte JWT signing key
+      - key: BIOMETRIC_ENC_KEY
+        sync: false # SECRET: base64 32-byte AES-256-GCM key
+      - key: AADHAAR_ENC_KEY
+        sync: false # SECRET: base64 32-byte AES-256-GCM key
+      - key: PIN_PEPPER
+        sync: false # SECRET: random non-dev pepper
+      - key: PASSWORD_PEPPER
+        sync: false # SECRET: random non-dev pepper
+      - key: AADHAAR_PEPPER
+        sync: false # SECRET: random non-dev pepper
+      - key: EMAIL_PROVIDER
+        value: brevo_api
+      - key: BREVO_API_KEY
+        sync: false # SECRET: Brevo v3 REST API key
+      - key: BREVO_SENDER_EMAIL
+        value: "noreply@yourdomain.com"
+      - key: CORS_ORIGINS
+        value: "https://your-app.vercel.app"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: SHOW_PROTOTYPE_BANNER
+        value: "true"
+      - key: TURNSTILE_ENABLED
+        value: "false"
+      - key: TURNSTILE_SECRET_KEY
+        sync: false # SECRET: Cloudflare Turnstile secret if enabled
+      - key: REGISTRATION_ACCESS_CODE
+        sync: false # SECRET: optional invite/access code for public demo
+      - key: CHATBOT_RESPONDER
+        value: local

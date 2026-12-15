@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     etherscan_api_key: str = ""
     chain_id: int = 31337
     paillier_key_bits: int = 1024
+    paillier_n: str = ""
+    paillier_p: str = ""
+    paillier_q: str = ""
+    paillier_private_key_file: str = ""
     ea_wallet_address: str = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
     ea_private_key: str = ""
     authority_signer_key: str = ""
@@ -56,6 +60,14 @@ class Settings(BaseSettings):
     admin_email: str = "ea-admin@votevault.local"
     session_secret: str = ""
     session_ttl_seconds: int = 900
+    cookie_samesite: str = "lax"
+    cookie_secure: bool | None = None
+
+    # Public-demo protections
+    show_prototype_banner: bool = False
+    turnstile_enabled: bool = False
+    turnstile_secret_key: str = ""
+    registration_access_code: str = ""
 
     # 4-digit PIN & EIP-712 Voucher Authorization
     pin_pepper: str = "dev-pin-pepper-change-in-prod"

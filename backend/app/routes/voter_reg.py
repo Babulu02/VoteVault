@@ -15,6 +15,7 @@ from app.auth.aadhaar_service import (
     normalize_and_validate_aadhaar,
 )
 from app.auth.audit_service import append_audit_log
+from app.auth.demo_guards import verify_registration_access_code, verify_turnstile
 from app.auth.otp_service import generate_otp_code, hash_otp, verify_otp_hash
 from app.auth.pin_service import hash_pin
 from app.auth.providers import FRIENDLY_OTP_DELIVERY_ERROR, ProviderDeliveryError, build_default_providers
@@ -165,6 +166,8 @@ def _consume_channel_otp(db: Session, subject_key: str, channel: str, code: str)
 class VoterRegOtpInput(BaseModel):
     contact_channel: str = Field(..., pattern="^(email|sms)$")
     contact_value: str = Field(..., min_length=4, max_length=255)
+    access_code: str | None = None
+    turnstile_token: str | None = None
 
 
 class VoterRegisterInput(BaseModel):
@@ -181,6 +184,8 @@ class VoterRegisterInput(BaseModel):
     pin: str | None = Field(default=None, min_length=4, max_length=4)
     pin_confirm: str | None = Field(default=None, min_length=4, max_length=4)
     language: str = "en"
+    access_code: str | None = None
+    turnstile_token: str | None = None
 
 
 class ForgotIdRequestInput(BaseModel):
@@ -196,6 +201,8 @@ class ForgotIdVerifyInput(BaseModel):
 
 @router.post("/register/otp")
 def send_voter_registration_otp(req: VoterRegOtpInput, request: Request, db: Session = Depends(get_db)):
+    verify_registration_access_code(request, req.access_code)
+    verify_turnstile(request, req.turnstile_token)
     try:
         contact_val = _validate_contact(req.contact_channel, req.contact_value)
     except ValueError as exc:
@@ -248,6 +255,8 @@ def register_voter(
 ):
     ip = request.client.host if request.client else "127.0.0.1"
     _check_rate_limit(db, f"vreg_ip:{ip}", max_req=10, window_s=300)
+    verify_registration_access_code(request, req.access_code)
+    verify_turnstile(request, req.turnstile_token)
 
     if not req.consent_accepted:
         raise HTTPException(status_code=400, detail="Privacy policy and face scanning consent must be accepted")

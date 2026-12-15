@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
 
 export interface SessionUser {

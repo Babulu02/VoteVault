@@ -19,6 +19,7 @@ def session_env(tmp_path, monkeypatch):
     # Hardhat Account #0 private key (publicly known dev test key)
     dev_pk = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
     acct = Account.from_key(dev_pk)
+    monkeypatch.setattr(settings, "app_env", "development")
     monkeypatch.setattr(settings, "ea_wallet_address", acct.address)
     monkeypatch.setattr(settings, "session_secret", "test-session-secret-32bytes-minimum")
     monkeypatch.setattr(settings, "otp_dev_mock", True)

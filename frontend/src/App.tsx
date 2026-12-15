@@ -39,7 +39,7 @@ import ResultsPage from "./pages/ResultsPage";
 import VoterFlowPage from "./pages/VoterFlowPage";
 import { connectMetaMask } from "./services/web3";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "./config/appConfig";
 const DEFAULT_CONTRACT = import.meta.env.VITE_CONTRACT_ADDRESS || "";
 
 export default function App() {
@@ -51,6 +51,7 @@ export default function App() {
     contractAddress,
     chainId: configChainId,
     devMode,
+    showPrototypeBanner,
     voteSubmission,
     pinEnabled,
   } = useConfig();
@@ -504,6 +505,11 @@ export default function App() {
         </aside>
 
         <main id="main-content" className={`vv-main ${isAdminRoute ? "vv-main--wide" : ""}`}>
+        {showPrototypeBanner && (
+          <Alert variant="info" style={{ marginBottom: "var(--space-4)" }}>
+            {t("prototypeBannerText")}
+          </Alert>
+        )}
         {devMode && location.pathname !== "/" && location.pathname !== "/design" && (
           <Card style={{ padding: "var(--space-4)" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)", alignItems: "center" }}>

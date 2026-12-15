@@ -394,5 +394,6 @@
     "label": "User menu",
     "idLabel": "Voter ID",
     "walletDisconnected": "Wallet not connected"
-  }
+  },
+  "prototypeBannerText": "Research Prototype: VoteVault is an academic e-voting prototype on Sepolia testnet. Do not submit real personal data beyond test inputs."
 }

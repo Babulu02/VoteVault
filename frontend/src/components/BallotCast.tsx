@@ -14,7 +14,7 @@ import { encryptBallotInBrowser } from "../utils/paillier";
 import FaceChallenge from "./FaceChallenge";
 import { Alert, Badge, Button, Card, CopyField, EmptyState, Input, Modal, OtpInput, Stepper } from "./ui";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 
 interface PositionItem {
   id: number;

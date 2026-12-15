@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card } from "../components/ui";
 import { useConfig } from "../context/ConfigContext";
 import { getReadOnlyEVotingContract } from "../services/web3";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 const EXPLORER_TX_BASE = import.meta.env.VITE_BLOCK_EXPLORER_TX_URL || "";
 
 function truncateHash(val: string, head = 10, tail = 8): string {

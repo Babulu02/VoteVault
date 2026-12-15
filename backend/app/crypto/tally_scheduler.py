@@ -7,6 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from eth_abi import encode as abi_encode
 from eth_account import Account
 from eth_utils import keccak
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.auth.audit_service import append_audit_log
@@ -158,12 +159,44 @@ def finalize_election_tally(db: Session, election_id: int, paillier: PaillierSer
     }
 
 
+_TALLY_ADVISORY_LOCK_ID = 88421001
+
+
+def _try_acquire_tally_lock(sess: Session) -> bool:
+    """Acquire a non-blocking PostgreSQL advisory lock so overlapping instances never double-tally."""
+    bind = sess.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        acquired = sess.execute(
+            text("SELECT pg_try_advisory_lock(:lock_id)"),
+            {"lock_id": _TALLY_ADVISORY_LOCK_ID},
+        ).scalar()
+        return bool(acquired)
+    return True
+
+
+def _release_tally_lock(sess: Session) -> None:
+    bind = sess.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        try:
+            sess.execute(
+                text("SELECT pg_advisory_unlock(:lock_id)"),
+                {"lock_id": _TALLY_ADVISORY_LOCK_ID},
+            )
+        except Exception:
+            pass
+
+
 def run_due_tallies(db: Session | None = None, paillier: PaillierService | None = None) -> int:
     """Checks for Open elections whose end_time has passed and finalizes them."""
     own_db = db is None
     sess = db or SessionLocal()
     count = 0
+    lock_acquired = False
     try:
+        lock_acquired = _try_acquire_tally_lock(sess)
+        if not lock_acquired:
+            logger.info("run_due_tallies skipped: another worker holds the advisory lock")
+            return 0
         now = _utcnow()
         open_elections = (
             sess.query(ElectionRecord)
@@ -181,6 +214,8 @@ def run_due_tallies(db: Session | None = None, paillier: PaillierService | None 
             return count
         raise
     finally:
+        if lock_acquired:
+            _release_tally_lock(sess)
         if own_db:
             sess.close()
 

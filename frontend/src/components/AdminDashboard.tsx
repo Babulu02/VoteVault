@@ -7,7 +7,7 @@ import { decodeContractError, getEVotingContract } from "../services/web3";
 import { useSession } from "../context/SessionContext";
 import { Alert, Badge, Button, Card, Input, Table } from "./ui";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 
 interface OverviewData {
   registered_voters_count: number;

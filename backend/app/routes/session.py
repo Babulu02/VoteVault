@@ -26,14 +26,24 @@ def _ensure_utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
 
+def _cookie_security_params() -> dict:
+    is_prod = settings.app_env.lower() == "production"
+    secure = settings.cookie_secure if settings.cookie_secure is not None else is_prod
+    samesite = (settings.cookie_samesite or "lax").strip().lower()
+    if samesite not in ("lax", "strict", "none"):
+        samesite = "lax"
+    if samesite == "none":
+        secure = True
+    return {"httponly": True, "secure": secure, "samesite": samesite, "path": "/"}
+
+
 def set_session_cookie(response: Response, token: str) -> None:
+    params = _cookie_security_params()
     response.set_cookie(
         key=COOKIE_NAME,
         value=token,
-        httponly=True,
-        samesite="lax",
         max_age=settings.session_ttl_seconds,
-        path="/",
+        **params,
     )
 
 
@@ -137,7 +147,8 @@ def dev_fund_wallet(req: DevFundRequest, session: dict = Depends(get_current_ses
 
 @router.post("/logout")
 def logout(response: Response):
-    response.delete_cookie(key=COOKIE_NAME, path="/")
+    params = _cookie_security_params()
+    response.delete_cookie(key=COOKIE_NAME, path="/", samesite=params["samesite"], secure=params["secure"])
     return {"status": "logged_out"}
 
 

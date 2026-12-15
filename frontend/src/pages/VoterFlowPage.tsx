@@ -6,7 +6,7 @@ import ForgotVoterId from "../components/ForgotVoterId";
 import { Alert, Button, Card, Input, OtpInput, Stepper } from "../components/ui";
 import { useSession } from "../context/SessionContext";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+import { API_BASE } from "../config/appConfig";
 
 export default function VoterFlowPage() {
   const { t, i18n } = useTranslation();

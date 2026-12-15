@@ -1,14 +1,19 @@
+from __future__ import annotations
+
 import os
 import re
+import tempfile
 import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import chromadb
 import httpx
-from sentence_transformers import SentenceTransformer
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 from chatbot.guardrails import (
     check_query_safety,
@@ -126,7 +131,12 @@ class GroundedRAGChatbot:
             self._chroma = chromadb.EphemeralClient()
             collection_name = f"evoting_faq_{uuid.uuid4().hex[:8]}"
         else:
-            pdir = persist_dir or os.getenv("CHROMA_PERSIST_DIR", str(CHATBOT_DIR.parent / "data" / "chroma_db"))
+            default_dir = (
+                str(Path(tempfile.gettempdir()) / "votevault_chroma_db")
+                if os.getenv("APP_ENV", "").lower() == "production"
+                else str(CHATBOT_DIR.parent / "data" / "chroma_db")
+            )
+            pdir = persist_dir or os.getenv("CHROMA_PERSIST_DIR", "").strip() or default_dir
             Path(pdir).mkdir(parents=True, exist_ok=True)
             self._chroma = chromadb.PersistentClient(path=pdir)
             collection_name = "evoting_faq"
@@ -156,6 +166,8 @@ class GroundedRAGChatbot:
 
     def _get_embedder(self) -> SentenceTransformer:
         if self._embedder is None:
+            from sentence_transformers import SentenceTransformer
+
             self._embedder = SentenceTransformer(self.model_name)
         return self._embedder
 

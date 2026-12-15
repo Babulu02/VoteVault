@@ -26,10 +26,28 @@ def main() -> int:
 
     print(f"[build] FACE_EMBEDDER_BACKEND={embedder_backend}, EMBEDDING_MODEL={st_model}")
 
-    # 1. Verify MediaPipe FaceLandmarker + optional SFace ONNX in data/models
+    # 1. Ensure MediaPipe FaceLandmarker + optional SFace ONNX in data/models
+    import httpx
+
     models_dir = ROOT_DIR / "data" / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
     landmarker = models_dir / "face_landmarker.task"
+    if not landmarker.exists():
+        url = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+        print(f"[build] Downloading face_landmarker.task...")
+        with httpx.stream("GET", url, follow_redirects=True, timeout=60.0) as r:
+            r.raise_for_status()
+            landmarker.write_bytes(r.read())
     print(f"[build] data/models/face_landmarker.task exists={landmarker.exists()} ({_dir_size_mb(models_dir)} MB total in data/models)")
+
+    if embedder_backend == "sface":
+        sface_path = models_dir / "face_recognition_sface_2021dec.onnx"
+        if not sface_path.exists():
+            url = "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
+            print(f"[build] Downloading face_recognition_sface_2021dec.onnx...")
+            with httpx.stream("GET", url, follow_redirects=True, timeout=60.0) as r:
+                r.raise_for_status()
+                sface_path.write_bytes(r.read())
 
     # 2. Download InsightFace buffalo_l if using arcface
     if embedder_backend == "arcface":

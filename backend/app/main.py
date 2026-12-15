@@ -100,7 +100,8 @@ app.include_router(auth_roles_router)
 app.include_router(voter_reg_router)
 
 
-@app.get("/health")
+@app.api_route("/", methods=["GET", "HEAD"])
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check() -> dict[str, str]:
     """Liveness probe for the e-voting backend."""
     return {"status": "ok", "service": "evoting-backend"}

@@ -28,9 +28,15 @@ def _to_bytes32(hex_str: str) -> bytes:
     return raw
 
 
+def get_rpc_url() -> str:
+    if int(settings.chain_id) == 11155111 and (settings.sepolia_rpc_url or "").strip():
+        return settings.sepolia_rpc_url.strip()
+    return settings.hardhat_rpc_url
+
+
 def _rpc_call(method: str, params: list[Any]) -> Any:
     resp = httpx.post(
-        settings.hardhat_rpc_url,
+        get_rpc_url(),
         json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
         timeout=15.0,
     )
@@ -65,7 +71,8 @@ def get_deployment_config(*, force_refresh: bool = False) -> dict[str, Any]:
         return dict(_CONFIG_CACHE[1])
 
     dep_data: dict[str, Any] = {}
-    for fname in ("localhost.json", "hardhat.json"):
+    candidates = ("sepolia.json",) if int(settings.chain_id) == 11155111 else ("localhost.json", "hardhat.json")
+    for fname in candidates:
         dep = Path(ROOT_DIR) / "contracts" / "deployments" / fname
         if dep.exists():
             try:
@@ -87,12 +94,19 @@ def get_deployment_config(*, force_refresh: bool = False) -> dict[str, Any]:
     signer_key = settings.authority_signer_key or settings.ea_private_key
     authority_signer = Account.from_key(signer_key).address if signer_key else (dep_data.get("electoralAuthority") or "")
 
+    if chain_id == 11155111:
+        network_name = "Sepolia Testnet"
+    elif chain_id == 31337:
+        network_name = "Hardhat Local"
+    else:
+        network_name = str(dep_data.get("network") or f"Chain {chain_id}")
+
     cfg = {
         "contractAddress": contract_addr,
         "deploymentId": str(dep_data.get("deploymentId") or ""),
         "chainId": chain_id,
-        "networkName": "Hardhat Local" if chain_id == 31337 else str(dep_data.get("network") or f"Chain {chain_id}"),
-        "rpcUrl": settings.hardhat_rpc_url,
+        "networkName": network_name,
+        "rpcUrl": get_rpc_url(),
         "abiVersion": str(dep_data.get("abiVersion") or "2.0.0"),
         "deployedBlock": dep_data.get("deployedBlock"),
         "authoritySigner": authority_signer,
@@ -114,25 +128,29 @@ def resolve_contract_address(preferred: str | None = None) -> str:
 
 
 def _send_tx(acct: Any, to: str, data: bytes, nonce: int, gas_price: int) -> dict[str, Any]:
+    is_local = int(settings.chain_id) == 31337
+    effective_gas_price = gas_price if is_local else max(gas_price, int(gas_price * 1.25))
     tx = {
         "to": to,
         "value": 0,
         "gas": 500_000,
-        "gasPrice": gas_price,
+        "gasPrice": effective_gas_price,
         "nonce": nonce,
-        "chainId": settings.chain_id,
+        "chainId": int(settings.chain_id),
         "data": data,
     }
     signed = acct.sign_transaction(tx)
     raw_hex = "0x" + signed.raw_transaction.hex()
     tx_hash = _rpc_call("eth_sendRawTransaction", [raw_hex])
-    for _ in range(40):
+    poll_interval = 0.25 if is_local else 2.0
+    max_attempts = 40 if is_local else 60  # 10s local, 120s public testnets (12s blocks)
+    for _ in range(max_attempts):
         receipt = _rpc_call("eth_getTransactionReceipt", [tx_hash])
         if receipt is not None:
             if int(receipt.get("status", "0x0"), 16) != 1:
                 raise RuntimeError(f"On-chain transaction reverted (tx={tx_hash})")
             return receipt
-        time.sleep(0.25)
+        time.sleep(poll_interval)
     raise TimeoutError(f"Timed out waiting for transaction receipt {tx_hash}")
 
 

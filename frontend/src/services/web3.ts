@@ -48,11 +48,12 @@ declare global {
 
 export const EXPECTED_CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID || 31337);
 const EXPECTED_CHAIN_HEX = `0x${EXPECTED_CHAIN_ID.toString(16)}`;
+const DEFAULT_NETWORK_NAME = EXPECTED_CHAIN_ID === 11155111 ? "Sepolia Testnet" : "Hardhat Local";
 
 export async function ensureHardhatChain(
   expectedChainId: number = EXPECTED_CHAIN_ID,
   rpcUrl: string = import.meta.env.VITE_RPC_URL || "http://127.0.0.1:8545",
-  networkName: string = "Hardhat Local"
+  networkName: string = DEFAULT_NETWORK_NAME
 ): Promise<void> {
   if (!window.ethereum) return;
   const targetHex = `0x${expectedChainId.toString(16)}`;
@@ -102,7 +103,7 @@ export async function preflightContractCheck(
   contractAddress: string,
   expectedChainId: number = EXPECTED_CHAIN_ID,
   rpcUrl: string = import.meta.env.VITE_RPC_URL || "http://127.0.0.1:8545",
-  networkName: string = "Hardhat Local",
+  networkName: string = DEFAULT_NETWORK_NAME,
   expectedAuthoritySigner?: string
 ): Promise<PreflightResult> {
   if (!window.ethereum) {
@@ -176,7 +177,7 @@ export async function getEVotingContract(contractAddress: string): Promise<Contr
   const provider = new BrowserProvider(window.ethereum);
   const network = await provider.getNetwork();
   if (Number(network.chainId) !== EXPECTED_CHAIN_ID) {
-    throw new Error(`Wrong network (Chain ${network.chainId}). Switch MetaMask to Hardhat Local (Chain ${EXPECTED_CHAIN_ID}).`);
+    throw new Error(`Wrong network (Chain ${network.chainId}). Switch MetaMask to ${DEFAULT_NETWORK_NAME} (Chain ${EXPECTED_CHAIN_ID}).`);
   }
   const code = await provider.getCode(contractAddress);
   if (!code || code === "0x") {

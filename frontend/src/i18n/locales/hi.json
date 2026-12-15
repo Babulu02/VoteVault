@@ -15,7 +15,7 @@
   "votingInstructionsTitle": "मतदान निर्देश",
   "votingInstructions": "1) अपनी पसंदीदा भाषा चुनें। 2) मेटामास्क (हार्डहैट चेन 31337) कनेक्ट करें। 3) फेस नामांकन या रैंडम पोज़ लाइवनेस जांच पूरी करें। 4) ईमेल और SMS OTP सत्यापित करें (3 बार फेस विफल होने पर OTP फ़ॉलबैक का उपयोग करें)। 5) उम्मीदवार चुनें, पैलियर HE से बैलेट एन्क्रिप्ट करें, मेटामास्क से सबमिट करें और अपनी रसीद सत्यापित करें।",
   "faceAuthTitle": "1. फेस लाइवनेस और सत्यापन",
-  "voterIdLabel": "मतदाता आईडी",
+  "voterIdLabel": "मतदाता ID",
   "emailLabel": "ईमेल",
   "phoneLabel": "मोबाइल",
   "startCamera": "कैमरा शुरू करें",
@@ -160,7 +160,6 @@
   },
   "staleElectionNote": "यह चुनाव पिछली चेन तैनाती से संबंधित है",
   "otpDeliveryUnavailable": "हम अभी कोड नहीं भेज सके। कृपया थोड़ी देर बाद पुनः प्रयास करें।",
-  "retryBtn": "पुनः प्रयास करें",
   "pin": {
     "label": "4-अंकीय मतदान PIN",
     "confirmLabel": "4-अंकीय PIN की पुष्टि करें",
@@ -277,7 +276,6 @@
   "loadingText": "लोड हो रहा है...",
   "noPendingAdmins": "कोई लंबित प्रशासक पंजीकरण नहीं है।",
   "fullNameLabel": "पूरा नाम",
-  "emailLabel": "ईमेल",
   "aadhaarLast4Label": "आधार (अंतिम 4)",
   "submittedAtLabel": "सबमिट समय",
   "statusLabel": "स्थिति",
@@ -288,7 +286,6 @@
   "rejectReasonLabel": "अस्वीकृति कारण",
   "rejectReasonPlaceholder": "अस्वीकृति का कारण दर्ज करें",
   "confirmRejectBtn": "अस्वीकृति की पुष्टि करें",
-  "cancelBtn": "रद्द करें",
   "adminLoginFailed": "प्रशासक साइन-इन विफल। क्रेडेंशियल, अनुमोदन या OTP जांचें।",
   "adminCredentialOtpSent": "आपके पंजीकृत ईमेल पर सत्यापन कोड भेजा गया।",
   "metamaskRequiredAdmin": "वॉलेट साइन-इन के लिए MetaMask आवश्यक है।",
@@ -342,7 +339,6 @@
   "submitTieBreakBtn": "टाई-ब्रेक सहेजें",
   "searchVotersLabel": "मतदाता खोजें",
   "searchVotersPlaceholder": "मतदाता ID या नाम से खोजें",
-  "voterIdLabel": "मतदाता ID",
   "totalVotersCount": "कुल मेल खाने वाले मतदाता: {{count}}",
   "prevPageBtn": "पिछला",
   "nextPageBtn": "अगला",
@@ -382,5 +378,21 @@
   "verifyOnChainBtn": "चेन पर सत्यापित करें",
   "verifyMatchLabel": "मिलान (MATCH)",
   "verifyMismatchLabel": "असमान (MISMATCH)",
-  "verifyChainUnavailable": "स्थानीय चेन या अनुबंध तक पहुंचने में असमर्थ।"
+  "verifyChainUnavailable": "स्थानीय चेन या अनुबंध तक पहुंचने में असमर्थ।",
+  "headerActionsLabel": "हेडर क्रियाएँ",
+  "sidebarNavLabel": "साइडबार नेविगेशन",
+  "walletConnectedLabel": "कनेक्टेड वॉलेट",
+  "closeMenuLabel": "मेनू बंद करें",
+  "collapseSidebarLabel": "साइडबार संक्षिप्त करें",
+  "expandSidebarLabel": "साइडबार विस्तृत करें",
+  "sidebarSupportSection": "सहायता",
+  "mobileBottomNavLabel": "मतदाता नेविगेशन",
+  "tieBannerTitle": "चुनाव परिणाम: टाई (बराबर वोट)",
+  "tieExplanationText": "शीर्ष उम्मीदवारों को बराबर वोट मिले हैं। अंतिम निर्णय निर्वाचन प्राधिकरण द्वारा किया जाता है।",
+  "copyLabel": "कॉपी करें",
+  "userMenu": {
+    "label": "उपयोगकर्ता मेनू",
+    "idLabel": "मतदाता ID",
+    "walletDisconnected": "वॉलेट कनेक्ट नहीं है"
+  }
 }

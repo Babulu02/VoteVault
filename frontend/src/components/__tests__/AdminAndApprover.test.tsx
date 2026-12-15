@@ -78,7 +78,7 @@ describe("Phase 5 AdminDashboard & ApproverPage", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/admin?section=dashboard"]}>
         <SessionProvider>
           <AdminDashboard contractAddress="" />
         </SessionProvider>
@@ -110,16 +110,33 @@ describe("Phase 5 AdminDashboard & ApproverPage", () => {
     await waitFor(() => {
       expect(screen.getByText(/Tie-break recorded\. Winner: Bob/)).toBeTruthy();
     });
+    cleanup();
 
-    // Registered Voters section
-    fireEvent.click(screen.getByRole("button", { name: "Registered Voters" }));
+    // Registered Voters section via ?section=voters
+    render(
+      <MemoryRouter initialEntries={["/admin?section=voters"]}>
+        <SessionProvider>
+          <AdminDashboard contractAddress="" />
+        </SessionProvider>
+      </MemoryRouter>
+    );
     await waitFor(() => {
       expect(screen.getByText("ABC123")).toBeTruthy();
       expect(screen.getByText("Asha Rao")).toBeTruthy();
     });
+    cleanup();
 
-    // Audit Logs section + Verify Log Integrity
-    fireEvent.click(screen.getByText("Audit Logs"));
+    // Audit Logs section via ?section=audit + Verify Log Integrity
+    render(
+      <MemoryRouter initialEntries={["/admin?section=audit"]}>
+        <SessionProvider>
+          <AdminDashboard contractAddress="" />
+        </SessionProvider>
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Verify Log Integrity")).toBeTruthy();
+    });
     fireEvent.click(screen.getByText("Verify Log Integrity"));
     await waitFor(() => {
       expect(screen.getByText("Audit chain verified: 5 rows intact.")).toBeTruthy();

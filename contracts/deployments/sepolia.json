@@ -1,0 +1,15 @@
+{
+  "address": "0xE878B30037ea7D60ac2ca1DcdBEaf484C4B89206",
+  "contractAddress": "0xE878B30037ea7D60ac2ca1DcdBEaf484C4B89206",
+  "deploymentId": "fa469613-2a70-4cd6-9991-92d592e8e495",
+  "chainId": 11155111,
+  "deployedBlock": 12338207,
+  "deployTxHash": "0x17599a229c48f55fb9b0a65d64e9ce0b11fab9c231993297cd2a969ca82d6b08",
+  "txHash": "0x17599a229c48f55fb9b0a65d64e9ce0b11fab9c231993297cd2a969ca82d6b08",
+  "abiVersion": "2.0.0",
+  "network": "sepolia",
+  "deployer": "0x6589732B9c1E6Af34c324402Dc02040Ac621413b",
+  "electoralAuthority": "0x6589732B9c1E6Af34c324402Dc02040Ac621413b",
+  "authoritySigner": "0x6589732B9c1E6Af34c324402Dc02040Ac621413b",
+  "deployedAt": "2026-12-14T20:30:02.946Z"
+}

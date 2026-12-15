@@ -160,7 +160,6 @@
   },
   "staleElectionNote": "This election belongs to a previous chain deployment",
   "otpDeliveryUnavailable": "We couldn't send the code right now. Please try again shortly.",
-  "retryBtn": "Retry",
   "pin": {
     "label": "4-Digit Voting PIN",
     "confirmLabel": "Confirm 4-Digit PIN",
@@ -277,7 +276,6 @@
   "loadingText": "Loading...",
   "noPendingAdmins": "No pending admin registrations.",
   "fullNameLabel": "Full Name",
-  "emailLabel": "Email",
   "aadhaarLast4Label": "Aadhaar (Last 4)",
   "submittedAtLabel": "Submitted",
   "statusLabel": "Status",
@@ -288,7 +286,6 @@
   "rejectReasonLabel": "Rejection Reason",
   "rejectReasonPlaceholder": "Enter reason for rejection",
   "confirmRejectBtn": "Confirm Reject",
-  "cancelBtn": "Cancel",
   "adminLoginFailed": "Admin sign-in failed. Check credentials, approval status, or OTP.",
   "adminCredentialOtpSent": "Verification code sent to your registered admin email.",
   "metamaskRequiredAdmin": "MetaMask is required for wallet sign-in.",
@@ -342,7 +339,6 @@
   "submitTieBreakBtn": "Save Tie-Break",
   "searchVotersLabel": "Search Voters",
   "searchVotersPlaceholder": "Search by Voter ID or Name",
-  "voterIdLabel": "Voter ID",
   "totalVotersCount": "Total matching voters: {{count}}",
   "prevPageBtn": "Previous",
   "nextPageBtn": "Next",
@@ -382,5 +378,21 @@
   "verifyOnChainBtn": "Verify on chain",
   "verifyMatchLabel": "MATCH",
   "verifyMismatchLabel": "MISMATCH",
-  "verifyChainUnavailable": "Unable to reach local chain or contract."
+  "verifyChainUnavailable": "Unable to reach local chain or contract.",
+  "headerActionsLabel": "Header actions",
+  "sidebarNavLabel": "Sidebar navigation",
+  "walletConnectedLabel": "Connected wallet",
+  "closeMenuLabel": "Close navigation menu",
+  "collapseSidebarLabel": "Collapse sidebar",
+  "expandSidebarLabel": "Expand sidebar",
+  "sidebarSupportSection": "Support",
+  "mobileBottomNavLabel": "Voter navigation",
+  "tieBannerTitle": "Election Result: TIE",
+  "tieExplanationText": "Top candidates received an equal number of votes. Resolution is handled by the Electoral Authority.",
+  "copyLabel": "Copy",
+  "userMenu": {
+    "label": "User menu",
+    "idLabel": "Voter ID",
+    "walletDisconnected": "Wallet not connected"
+  }
 }

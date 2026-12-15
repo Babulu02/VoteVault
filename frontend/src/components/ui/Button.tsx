@@ -39,20 +39,24 @@ const SIZE_STYLES: Record<Size, React.CSSProperties> = {
   lg: { padding: "0.75rem 1.35rem", fontSize: "var(--text-base)", minHeight: 48 },
 };
 
-export function Button({
-  variant = "primary",
-  size = "md",
-  loading = false,
-  disabled,
-  children,
-  style,
-  type = "button",
-  className = "",
-  ...rest
-}: ButtonProps) {
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    size = "md",
+    loading = false,
+    disabled,
+    children,
+    style,
+    type = "button",
+    className = "",
+    ...rest
+  },
+  ref
+) {
   const isDisabled = Boolean(disabled || loading);
   return (
     <button
+      ref={ref}
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
@@ -78,4 +82,4 @@ export function Button({
       {children}
     </button>
   );
-}
+});

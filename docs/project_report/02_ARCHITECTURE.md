@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   User["Browser (React + Vite + MetaMask)"] -->|"HTTPS / REST JSON + httpOnly JWT"| API["FastAPI Backend (app/main.py)"]
-  User -->|"JSON-RPC castVote / verifyReceipt"| Chain["Hardhat EVM (Chain 31337, EVoting.sol)"]
+  User -->|"JSON-RPC castVote / verifyReceipt"| Chain["EVM Chain (Hardhat 31337 / Sepolia 11155111, EVoting.sol)"]
   API -->|"SQLAlchemy + Alembic"| DB["PostgreSQL / SQLite (voters, admins, elections, audit_logs)"]
   API -->|"APScheduler + eth_account"| Chain
   API -->|"SMTP (Brevo) / Twilio / DevConsole"| Providers["Email & SMS Providers (providers.py)"]
@@ -65,4 +65,7 @@ sequenceDiagram
 - **Authority Signer Key (`AUTHORITY_SIGNER_KEY`):** Held by backend `.env` to sign EIP-712 vote vouchers (`pin_service.py`) and call `publishResult` (`tally_scheduler.py`).
 - **Biometric & Aadhaar Encryption Keys (`BIOMETRIC_ENC_KEY`, `AADHAAR_ENC_KEY`):** 32-byte AES-256-GCM keys in backend `.env`.
 - **Peppers & Session Secret (`PIN_PEPPER`, `PASSWORD_PEPPER`, `AADHAAR_PEPPER`, `SESSION_SECRET`):** Server-side `.env` only; never sent to frontend.
-- **EA Wallet (`EA_WALLET_ADDRESS` / Hardhat Account #0):** Used by Admin in MetaMask for `createElection`, `addPosition`, `addCandidate`, `registerVotersBatch`, `openVoting`, `closeVoting`.
+- **EA Wallet (`EA_WALLET_ADDRESS` / Hardhat #0 in dev, fresh wallet on Sepolia):** Used by Admin in MetaMask for `createElection`, `addPosition`, `addCandidate`, `registerVotersBatch`, `openVoting`, `closeVoting`.
+
+### Public Visibility Note (Sepolia / Public EVM)
+When deployed to Sepolia (`11155111`), **wallet addresses, `voterCommitment`, `nullifierHash`, `ciphertextHash`, `offchainPointer`, `receiptCode`, and `tallyHash` are publicly visible on Etherscan**. Raw ballots (Paillier ciphertexts), face embeddings, Aadhaar, names, OTPs, and PINs stay off-chain.

@@ -48,9 +48,15 @@ export function ThemeToggle() {
   const label = mode === "light" ? t("themeLight") : mode === "dark" ? t("themeDark") : t("themeSystem");
 
   return (
-    <Button variant="secondary" size="sm" onClick={cycleMode} aria-label={t("toggleTheme")}>
+    <Button
+      variant="secondary"
+      size="sm"
+      className="vv-theme-toggle"
+      onClick={cycleMode}
+      aria-label={`${t("toggleTheme")}: ${label}`}
+      title={label}
+    >
       <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-      <span>{label}</span>
     </Button>
   );
 }

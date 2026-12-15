@@ -45,7 +45,10 @@ class Settings(BaseSettings):
     face_max_failed_attempts: int = 3
 
     hardhat_rpc_url: str = "http://127.0.0.1:8545"
+    sepolia_rpc_url: str = ""
+    etherscan_api_key: str = ""
     chain_id: int = 31337
+    paillier_key_bits: int = 1024
     ea_wallet_address: str = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
     ea_private_key: str = ""
     authority_signer_key: str = ""

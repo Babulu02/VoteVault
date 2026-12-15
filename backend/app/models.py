@@ -136,6 +136,7 @@ class ElectionRecord(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     onchain_id = Column(Integer, nullable=False, index=True)
+    chain_id = Column(Integer, nullable=True)
     contract_address = Column(String(42), nullable=True)
     deployment_id = Column(String(64), nullable=True)
     title = Column(String(255), nullable=False)

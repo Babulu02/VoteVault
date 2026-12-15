@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useConfig } from "../context/ConfigContext";
@@ -70,7 +71,10 @@ export default function AdminDashboard({ contractAddress }: { contractAddress: s
   const cfg = useConfig();
   const activeContractAddress = contractAddress || cfg.contractAddress;
 
-  const [section, setSection] = useState<"dashboard" | "voters" | "audit">("dashboard");
+  const [searchParams] = useSearchParams();
+  const rawSection = searchParams.get("section");
+  const section: "dashboard" | "voters" | "audit" =
+    rawSection === "voters" || rawSection === "audit" ? rawSection : "dashboard";
   const [nonceSyncTarget, setNonceSyncTarget] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [posName, setPosName] = useState("");
@@ -410,19 +414,6 @@ export default function AdminDashboard({ contractAddress }: { contractAddress: s
 
   return (
     <div>
-      {/* 3-section Admin Navbar */}
-      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", marginBottom: "var(--space-4)" }}>
-        <Button variant={section === "voters" ? "primary" : "secondary"} onClick={() => setSection("voters")}>
-          {t("adminNavVoters")}
-        </Button>
-        <Button variant={section === "dashboard" ? "primary" : "secondary"} onClick={() => setSection("dashboard")}>
-          {t("adminNavDashboard")}
-        </Button>
-        <Button variant={section === "audit" ? "primary" : "secondary"} onClick={() => setSection("audit")}>
-          {t("adminNavAuditLogs")}
-        </Button>
-      </div>
-
       {section === "dashboard" && (
         <>
           {overview && (

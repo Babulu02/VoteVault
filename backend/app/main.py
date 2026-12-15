@@ -39,6 +39,8 @@ def _ensure_voter_pin_columns() -> None:
                 conn.execute(text("ALTER TABLE elections ADD COLUMN contract_address VARCHAR(42)"))
             if "deployment_id" not in el_cols:
                 conn.execute(text("ALTER TABLE elections ADD COLUMN deployment_id VARCHAR(64)"))
+            if "chain_id" not in el_cols:
+                conn.execute(text("ALTER TABLE elections ADD COLUMN chain_id INTEGER"))
 
 
 @asynccontextmanager

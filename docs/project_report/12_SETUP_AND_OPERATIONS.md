@@ -11,7 +11,9 @@
 | :--- | :--- | :--- | :--- |
 | `DATABASE_URL` | Neon PostgreSQL pooled URL (`-pooler`, `sslmode=require`) — default for app; SQLite is for local unit tests only | `postgresql://USER:PASSWORD@EP-ID-pooler.REGION.aws.neon.tech/neondb?sslmode=require` | Yes |
 | `DIRECT_DATABASE_URL` | Neon PostgreSQL direct (non-pooler) URL for Alembic migrations & `pg_dump` | `postgresql://USER:PASSWORD@EP-ID.REGION.aws.neon.tech/neondb?sslmode=require` | Yes (Neon) |
-| `HARDHAT_RPC_URL` / `CHAIN_ID` | Local EVM JSON-RPC & Chain ID | `http://127.0.0.1:8545` / `31337` | Yes |
+| `HARDHAT_RPC_URL` / `SEPOLIA_RPC_URL` / `CHAIN_ID` | EVM JSON-RPC & Chain ID (`31337` local or `11155111` Sepolia) | `http://127.0.0.1:8545` / `11155111` | Yes |
+| `DEPLOYER_PRIVATE_KEY` / `ETHERSCAN_API_KEY` | Sepolia deployer key & Etherscan verification key | `<HEX_PRIVATE_KEY>` / `<ETHERSCAN_KEY>` | If Sepolia |
+| `PAILLIER_KEY_BITS` | Paillier modulus size (`2048` required in production) | `2048` | Yes (prod) |
 | `CONTRACT_ADDRESS` | Optional override (defaults to `deployments/localhost.json`) | `0x5FbDB2315678afecb367f032d93F642f64180aa3` | Optional |
 | `AUTHORITY_SIGNER_KEY` | Private key signing EIP-712 vouchers & `publishResult` | `<HEX_PRIVATE_KEY>` | Yes |
 | `EA_WALLET_ADDRESS` | Electoral Authority MetaMask address | `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` | Yes |
@@ -71,3 +73,7 @@ Or run services separately: `contracts: npm run node` + `npm run deploy`, `backe
 - [ ] Restrict `CORS_ORIGINS`, remove/disable `DEV_MODE` and `dev-sync-nonce` / `dev-fund-wallet`.
 - [ ] Add `require_role("admin")` to legacy unguarded election routes (`create`, `positions`, `state`, `tally`, `admin/overview`).
 - [ ] Configure Redis/distributed rate limiting, automated DB backups, monitoring/alerting, and DLT-registered SMS templates (India).
+
+## 7. Sepolia Testnet Operations & Public Visibility
+- See [DEPLOYMENT.md](../DEPLOYMENT.md) for Sepolia preflight (`scripts/preflight_sepolia.py`), `npm run deploy:sepolia`, `npm run verify:sepolia`, faucet funding, and rollback to tag `pre-sepolia` or Hardhat Local (`31337`).
+- **Public Visibility:** On Sepolia, wallet addresses, `nullifierHash`, `ciphertextHash`, `receiptCode`, and `tallyHash` are publicly visible on Etherscan.

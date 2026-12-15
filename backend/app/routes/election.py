@@ -81,6 +81,7 @@ def create_election(req: CreateElectionInput, db: Session = Depends(get_db)):
         title=req.title,
         onchain_id=req.onchain_id,
         state="Created",
+        chain_id=cfg.get("chainId"),
         contract_address=cfg.get("contractAddress") or None,
         deployment_id=cfg.get("deploymentId") or None,
     )
@@ -153,6 +154,8 @@ def open_election_with_timer(
     election.start_time = now
     election.end_time = end_time
     election.duration_seconds = req.duration_seconds
+    if not election.chain_id and cfg.get("chainId"):
+        election.chain_id = cfg.get("chainId")
     if not election.contract_address and cfg.get("contractAddress"):
         election.contract_address = cfg.get("contractAddress")
     if not election.deployment_id and cfg.get("deploymentId"):
@@ -323,6 +326,7 @@ def mark_stale_elections_on_startup(db: Session) -> int:
     cfg = get_deployment_config(force_refresh=True)
     active_addr = (cfg.get("contractAddress") or "").strip().lower()
     active_dep_id = (cfg.get("deploymentId") or "").strip()
+    active_chain_id = cfg.get("chainId")
 
     rows = db.query(ElectionRecord).filter(ElectionRecord.state.in_(("Created", "Open"))).all()
     if not rows:
@@ -335,7 +339,9 @@ def mark_stale_elections_on_startup(db: Session) -> int:
         el_dep = (e.deployment_id or "").strip()
 
         mismatch = False
-        if el_addr and active_addr and el_addr != active_addr:
+        if e.chain_id is not None and active_chain_id and int(e.chain_id) != int(active_chain_id):
+            mismatch = True
+        elif el_addr and active_addr and el_addr != active_addr:
             mismatch = True
         elif el_dep and active_dep_id and el_dep != active_dep_id:
             mismatch = True

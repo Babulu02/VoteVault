@@ -175,6 +175,11 @@ def run_due_tallies(db: Session | None = None, paillier: PaillierService | None 
                 finalize_election_tally(sess, el.id, paillier=paillier)
                 count += 1
         return count
+    except Exception as exc:
+        if own_db:
+            logger.warning("run_due_tallies skipped due to transient error: %s", type(exc).__name__)
+            return count
+        raise
     finally:
         if own_db:
             sess.close()

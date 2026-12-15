@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ExternalLink, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, RefreshCw, ShieldCheck, Trophy, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Alert, Badge, Button, Card } from "../components/ui";
+import { useConfig } from "../context/ConfigContext";
 import { getReadOnlyEVotingContract } from "../services/web3";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 const EXPLORER_TX_BASE = import.meta.env.VITE_BLOCK_EXPLORER_TX_URL || "";
+
+function truncateHash(val: string, head = 10, tail = 8): string {
+  if (!val || val.length <= head + tail + 3) return val;
+  return `${val.slice(0, head)}...${val.slice(-tail)}`;
+}
 
 interface PublicPosition {
   id: number;
@@ -43,12 +49,26 @@ interface VerifyStatus {
 
 export default function ResultsPage({ contractAddress }: { contractAddress: string }) {
   const { t } = useTranslation();
+  const { chainId } = useConfig();
   const [results, setResults] = useState<PublicElectionResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [verifyMap, setVerifyMap] = useState<Record<number, VerifyStatus>>({});
   const [txDetailsOpenId, setTxDetailsOpenId] = useState<number | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const explorerTxBase = EXPLORER_TX_BASE || (chainId === 11155111 ? "https://sepolia.etherscan.io/tx/" : "");
+
+  async function copyHash(key: string, val: string) {
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      // ignore
+    }
+  }
 
   async function loadResults() {
     setLoading(true);
@@ -161,16 +181,31 @@ export default function ResultsPage({ contractAddress }: { contractAddress: stri
                     </div>
                   </div>
 
-                  {el.winner_name && (
-                    <div style={{ marginTop: "var(--space-3)", fontSize: "var(--text-base)" }}>
-                      <strong>{t("winnerPrefix")}:</strong> {el.winner_name}
-                    </div>
-                  )}
-
-                  {el.tie_break_method && (
-                    <div style={{ marginTop: "var(--space-2)", fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                      {t("tieBreakSummary", { method: el.tie_break_method, reason: el.tie_break_reason || "-" })}
-                    </div>
+                  {el.is_tie || el.state === "TIE" ? (
+                    <Alert variant="warning" style={{ marginTop: "var(--space-3)" }}>
+                      <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-2)" }}>
+                        <AlertTriangle size={18} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                        <div>
+                          <strong>{t("tieBannerTitle")}</strong>
+                          <div style={{ fontSize: "var(--text-xs)", marginTop: 2 }}>
+                            {el.tie_break_method
+                              ? t("tieBreakSummary", { method: el.tie_break_method, reason: el.tie_break_reason || "-" })
+                              : t("tieExplanationText")}
+                          </div>
+                        </div>
+                      </div>
+                    </Alert>
+                  ) : (
+                    el.winner_name && (
+                      <Alert variant="success" style={{ marginTop: "var(--space-3)" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontSize: "var(--text-base)" }}>
+                          <Trophy size={18} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
+                          <span>
+                            <strong>{t("winnerPrefix")}:</strong> {el.winner_name}
+                          </span>
+                        </div>
+                      </Alert>
+                    )
                   )}
 
                   {el.positions.map((pos) => (
@@ -200,41 +235,70 @@ export default function ResultsPage({ contractAddress }: { contractAddress: stri
                     </div>
                   ))}
 
-                  <div style={{ marginTop: "var(--space-3)", fontSize: "var(--text-xs)", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-                    <div>
-                      <strong>{t("tallyHashLabel")}:</strong> <code>{el.tally_hash || "-"}</code>
+                  <div style={{ marginTop: "var(--space-3)", fontSize: "var(--text-xs)", color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                    <div className="vv-hash-row">
+                      <strong>{t("tallyHashLabel")}:</strong>
+                      <code className="vv-hash-code" title={el.tally_hash || "-"}>
+                        {el.tally_hash ? truncateHash(el.tally_hash) : "-"}
+                      </code>
+                      {el.tally_hash && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`${t("copyLabel")} ${t("tallyHashLabel")}`}
+                          onClick={() => void copyHash(`tally-${el.id}`, el.tally_hash!)}
+                        >
+                          {copiedKey === `tally-${el.id}` ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                        </Button>
+                      )}
                     </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
-                      <strong>{t("txHashLabel")}:</strong>{" "}
-                      <code>{el.publish_tx_hash || t("pendingChainPublish")}</code>
+                    <div className="vv-hash-row">
+                      <strong>{t("txHashLabel")}:</strong>
+                      <code className="vv-hash-code" title={el.publish_tx_hash || t("pendingChainPublish")}>
+                        {el.publish_tx_hash ? truncateHash(el.publish_tx_hash) : t("pendingChainPublish")}
+                      </code>
                       {el.publish_tx_hash && (
-                        EXPLORER_TX_BASE ? (
-                          <a
-                            href={`${EXPLORER_TX_BASE}${el.publish_tx_hash}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--primary)" }}
-                          >
-                            <span>{t("viewTxDetails")}</span>
-                            <ExternalLink size={12} />
-                          </a>
-                        ) : (
+                        <>
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => setTxDetailsOpenId(txDetailsOpenId === el.id ? null : el.id)}
+                            aria-label={`${t("copyLabel")} ${t("txHashLabel")}`}
+                            onClick={() => void copyHash(`tx-${el.id}`, el.publish_tx_hash!)}
                           >
-                            {t("viewTxDetails")}
+                            {copiedKey === `tx-${el.id}` ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                           </Button>
-                        )
+                          {explorerTxBase ? (
+                            <a
+                              href={`${explorerTxBase}${el.publish_tx_hash}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="vv-tx-link"
+                            >
+                              <span>{t("viewTxDetails")}</span>
+                              <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <a
+                              href={`#tx-${el.id}`}
+                              className="vv-tx-link"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setTxDetailsOpenId(txDetailsOpenId === el.id ? null : el.id);
+                              }}
+                            >
+                              <span>{t("viewTxDetails")}</span>
+                              <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
 
                   {txDetailsOpenId === el.id && el.publish_tx_hash && (
                     <Alert variant="info" style={{ marginTop: "var(--space-2)" }}>
-                      <div><strong>{t("txHashLabel")}:</strong> <code>{el.publish_tx_hash}</code></div>
-                      <div><strong>{t("tallyHashLabel")}:</strong> <code>{el.tally_hash || "-"}</code></div>
+                      <div className="vv-hash-code"><strong>{t("txHashLabel")}:</strong> <code>{el.publish_tx_hash}</code></div>
+                      <div className="vv-hash-code"><strong>{t("tallyHashLabel")}:</strong> <code>{el.tally_hash || "-"}</code></div>
                     </Alert>
                   )}
 

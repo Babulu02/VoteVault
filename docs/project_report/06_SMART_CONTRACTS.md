@@ -22,8 +22,14 @@ Contract source: `contracts/contracts/EVoting.sol` (`pragma solidity ^0.8.24;`).
 - **Results:** `publishResult(electionId, tallyHash, winnerId, isTie)` callable only by `authoritySigner` (`NotAuthorized()`) after `endTime` (`ElectionClosed()`), once (`ResultAlreadyPublished()`), emitting `ResultPublished`. `verifyReceipt(electionId, receiptCode)` view helper.
 - **Custom Errors:** `OnlyElectoralAuthority()`, `NotAuthorized()`, `VoucherExpired()`, `InvalidSignature()`, `WrongSender()`, `ResultAlreadyPublished()`, `ElectionNotFound()`, `PositionNotFound()`, `InvalidElectionState()`, `ElectionClosed()`, `VoterNotRegistered()`, `VoterAlreadyRegistered()`, `AlreadyVoted()`, `InvalidCandidateCount()`, `EmptyInput()`.
 
-## 3. Deployment & Observed Gas Report
-- **Deploy Script (`contracts/scripts/deploy.js`):** Deploys `EVoting`, waits for receipt, and writes `contracts/deployments/{network}.json` with `{ address, contractAddress, chainId, deployedBlock, abiVersion: "2.0.0", network, electoralAuthority, deployedAt }`.
-- **Observed Gas Report (from `npx hardhat test` run on 2026-12-13, `EVoting.test.js`):**
+## 3. Deployment, Sepolia Verification & Observed Gas
+- **Deploy Script (`contracts/scripts/deploy.js`):** Deploys `EVoting`, optionally calls `setAuthoritySigner(...)` if `AUTHORITY_SIGNER_KEY` differs from `deployer`, waits for receipt, and writes `contracts/deployments/{network}.json` with `{ address, contractAddress, deploymentId, chainId, deployedBlock, deployTxHash, abiVersion: "2.0.0", network, deployer, electoralAuthority, authoritySigner, deployedAt }`.
+- **Sepolia Deployment (`11155111`):**
+  - Contract Address: `0xE878B30037ea7D60ac2ca1DcdBEaf484C4B89206`
+  - Deploy Tx Hash: `0x17599a229c48f55fb9b0a65d64e9ce0b11fab9c231993297cd2a969ca82d6b08` (Block `12338207`)
+  - Etherscan Verified (`npm run verify:sepolia`): https://sepolia.etherscan.io/address/0xE878B30037ea7D60ac2ca1DcdBEaf484C4B89206#code
+  - Observed Sepolia deploy gas (`evaluation/results/sepolia_run.json`): **`27,808,982` gas** (`0.001414071384 ETH` at `0.050849 Gwei`).
+- **Observed Local Hardhat Gas Report (`npx hardhat test`, `EVoting.test.js`):**
   - `castVote`: **`263992` gas**
   - `publishResult`: **`65491` gas**
+- **Public Visibility Note:** On Sepolia, all transaction senders (wallet addresses), `nullifierHash`, `ciphertextHash`, `receiptCode`, and `tallyHash` emitted by `VoteCast` and `ResultPublished` are publicly visible on Etherscan.

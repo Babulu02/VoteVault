@@ -13,3 +13,4 @@ export { Spinner } from "./Spinner";
 export { Stepper } from "./Stepper";
 export { Table } from "./Table";
 export { ThemeToggle } from "./ThemeToggle";
+export { UserMenu } from "./UserMenu";

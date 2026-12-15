@@ -10,33 +10,24 @@ export function LanguageSwitcher() {
     document.documentElement.setAttribute("lang", i18n.language || "en");
   }, [i18n.language]);
 
+  const currentCode = (i18n.language || "en").split("-")[0].toLowerCase();
+  const activeCode = ACTIVE_LANGUAGES.includes(currentCode) ? currentCode : "en";
+  const fullLabel = SUPPORTED_LANGUAGES[activeCode] || "English";
+
   return (
-    <label
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "var(--space-1)",
-        minHeight: 44,
-        padding: "0 var(--space-2)",
-        borderRadius: "var(--radius-control)",
-        border: "1px solid var(--border)",
-        background: "var(--surface)",
-        color: "var(--text)",
-        fontSize: "var(--text-sm)",
-      }}
-    >
+    <label className="vv-lang-switcher" title={fullLabel}>
       <Globe size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span className="vv-lang-code-mobile" aria-hidden="true">
+        {activeCode.toUpperCase()}
+      </span>
+      <span className="vv-lang-label-desktop" aria-hidden="true">
+        {fullLabel}
+      </span>
       <select
         aria-label={t("language")}
-        value={i18n.language}
+        className="vv-lang-select"
+        value={activeCode}
         onChange={(e) => i18n.changeLanguage(e.target.value)}
-        style={{
-          border: "none",
-          background: "transparent",
-          color: "var(--text)",
-          fontSize: "var(--text-sm)",
-          minHeight: 40,
-        }}
       >
         {ACTIVE_LANGUAGES.map((code: string) => (
           <option key={code} value={code}>

@@ -3,19 +3,19 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://votevault-backend.onrender.com/api/$1"
+      "destination": "https://votevault-bjhv.onrender.com/api/$1"
     },
     {
       "source": "/chat",
-      "destination": "https://votevault-backend.onrender.com/chat"
+      "destination": "https://votevault-bjhv.onrender.com/chat"
     },
     {
       "source": "/health",
-      "destination": "https://votevault-backend.onrender.com/health"
+      "destination": "https://votevault-bjhv.onrender.com/health"
     },
     {
       "source": "/vote/(.*)",
-      "destination": "https://votevault-backend.onrender.com/vote/$1"
+      "destination": "https://votevault-bjhv.onrender.com/vote/$1"
     },
     {
       "source": "/(.*)",
